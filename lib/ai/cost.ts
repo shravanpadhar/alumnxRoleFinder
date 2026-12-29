@@ -1,5 +1,6 @@
 // lib/ai/cost.ts
 export const PRICES: Record<string, { input: number; cached: number; output: number }> = {
+  'gemini-helium': { input: 1.5, cached: 0.075, output: 7.5 },
   'gemini-3.5-flash-lite': { input: 0.3, cached: 0.03, output: 2.5 },
   'gemini-3.1-flash-lite': { input: 0.25, cached: 0.025, output: 1.5 },
   'openai/gpt-oss-120b': { input: 0.33, cached: 0.33, output: 0.71 },

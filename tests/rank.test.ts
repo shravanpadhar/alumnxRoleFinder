@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import { choose, reasonIsGrounded } from '@/lib/jobs/recommend';
-import { mergeJobs, rankJobs, requiredYears } from '@/lib/jobs/rank';
+import { choose, chooseReviewed, reasonIsGrounded } from '@/lib/jobs/recommend';
+import { inPlace, mergeJobs, rankJobs, requiredYears } from '@/lib/jobs/rank';
 import type { Job, Profile } from '@/lib/types';
 
 const job = (o: Partial<Job>): Job => ({
@@ -44,10 +44,16 @@ test('reads years written in different ways', () => {
   expect(requiredYears('2 – 4 yrs')).toBe(2);
   expect(requiredYears('5+ years')).toBe(5);
   expect(requiredYears('Great team')).toBeNull();
+  expect(requiredYears('Experience: Fresher')).toBe(0);
 });
 test('Java does not match JavaScript, and C does not match prose', () => {
   const r = one({ tags: [], description: 'JavaScript and class C buildings.' }, { ...fresher, skills: ['Java', 'C'] });
   expect(r.matched).toEqual([]);
+});
+test('cities match under both names', () => {
+  expect(inPlace('Bengaluru, India', 'Bangalore')).toBe(true);
+  expect(inPlace('Pune, India', 'Bangalore')).toBe(false);
+  expect(inPlace(null, 'Pune')).toBe(false);
 });
 test('duplicate links merge', () => {
   const merged = mergeJobs([[job({ foundBy: ['resume'], tags: ['A'] })], [job({ url: 'https://jobs.example.com/1/', tags: ['B'] })]]);
@@ -66,6 +72,12 @@ test('weak jobs are never used as padding', () => {
   const weak = { ...good, score: 20 };
   expect(choose([good, weak])).toEqual({ jobs: [good], partial: false });
   expect(choose([weak, { ...weak, score: 0 }])).toEqual({ jobs: [weak], partial: true });
+});
+test('a review that rejects everything still shows the closest jobs as partial', () => {
+  const good = one({});
+  expect(chooseReviewed([good], [])).toEqual({ jobs: [good], partial: true });
+  expect(chooseReviewed([good], [good])).toEqual({ jobs: [good], partial: false });
+  expect(chooseReviewed([], [])).toEqual({ jobs: [], partial: true });
 });
 test('an AI reason is used only when it is grounded', () => {
   const r = one({ tags: ['Python', 'Docker'] });

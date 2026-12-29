@@ -14,8 +14,11 @@
 ## Differences from the specification
 | Area | What was done | Why |
 | --- | --- | --- |
-| MCP arguments | Read from the schema the portal publishes, at run time | The names are undocumented and the personal link was not available during the build. If no field clearly fits, the call fails instead of guessing |
-| MCP normaliser | Accepts common JSON field names and "Label: value" text | No real response was available. **Check it with `npm run mcp:inspect` and adjust `lib/jobs/normalize.ts`** |
+| MCP arguments | Read from the schema the portal publishes, at run time | If no field clearly fits, the call fails instead of guessing |
+| MCP connection | Searches that run together share one connection, with up to two quick retries | The portal answered 503 to 8 new connections at once; 5 calls on one connection all worked |
+| Keyword search | If a phrase finds nothing, its last word is searched | The portal matches the exact phrase: "data analyst" found 0 jobs and "analyst" found 3 |
+| Place in a search | Filtered in our code, with old and new city names | The portal has no location input |
+| Jobs all rejected by the AI review | The closest three are shown as partial matches | An empty list hid usable jobs |
 | Job list without a resume | The skill part is left out of the score | Otherwise every keyword search would score low for having no skills |
 | Skill names | Compared in a standard form, shown in the resume's own wording | "RAG" reads better than "retrieval augmented generation" |
 | Name removal | Also handles a name on the same line as contact details, and any letter case | Common resume layouts |
@@ -23,10 +26,15 @@
 | TypeScript 5 | Same major version as `create-next-app` 16.5 | The specification says not to force a newer one |
 | Content-Security-Policy | Allows inline scripts | Next.js and the theme script are inline. A nonce would make every page dynamic |
 | Evaluation chats | Marked as tests only when the request also has a dashboard session | Visitors must not be able to hide chats from the dashboard |
+| Answer model | Gemini Helium is tried first, then the specified Flash-Lite models | Stronger and free, and better on a Hinglish question in a small trial on 29 December 2026. It was often overloaded (503), so it has a 6.5-second limit and rests for a minute after a failure. Its list price is higher, so estimated cost per answer is higher |
+| Router backup | 3.5-second limit, then gpt-oss-20b on Groq | With real keys on 29 December 2026, Gemini sometimes took over 20 seconds here. In 40 questions, successful calls took 1.4 s (median) and Groq 0.7 s |
 | Optional keys | The site runs without AI or MCP keys and uses the fallback paths | `/api/health` shows which keys are missing |
 
 ## MCP input schemas and response shape
-Not recorded yet. Run `npm run mcp:inspect` and paste the printed schemas here, without the link.
+Recorded on 29 December 2026 with `npm run mcp:inspect`. Samples are in `tests/fixtures/`.
+- `search_jobs_by_keyword`: `keyword` (string, required), `topN` (number, default 10)
+- `search_jobs_by_resume`: `resumeText` (string, required), `topN` (number, default 10)
+- Replies are plain text: a numbered bold title, one line of `Label: value` parts split by "|", then `Apply: <link>`. Only the resume search includes the company and skills.
 
 ## Open questions for the organisers
 - The Knowledge Base and the Participant Guide give different hunt dates. The assistant uses the Knowledge Base and adds "Please confirm dates on the hunt page."

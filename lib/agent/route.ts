@@ -4,6 +4,8 @@ import { callAI } from '../ai/gateway';
 import { ROUTER_SYSTEM, esc } from '../ai/prompts';
 import { RouteSchema } from '../ai/schemas';
 import type { TurnContext } from '../db/conversations';
+import { sections } from '../kb/load';
+import { searchKb } from '../kb/search';
 import { redactText } from '../redact';
 
 export type Route = z.infer<typeof RouteSchema>;
@@ -36,6 +38,12 @@ export function routeByRules(text: string, hasJobs: boolean): Route {
   return r;
 }
 
+/**
+ * The model sometimes calls a real Alumnx question off-topic. In tests, those scored 8 to 13 in Knowledge Base search
+ * and unrelated questions scored under 5. The answer step can still say that something is not in the Knowledge Base.
+ */
+export const matchesKb = (text: string) => (searchKb(sections, text, 1)[0]?.score ?? 0) >= 7;
+
 export async function routeMessage(text: string, ctx: TurnContext, ids: { conversationId: string; turnId: string }): Promise<Route> {
   if (isSmallTalk(text)) return { ...base(text), intent: 'small_talk' };
   const history = ctx.history.map((m) => `${m.role}: ${m.content.slice(0, 600)}`).join('\n');
@@ -48,6 +56,7 @@ export async function routeMessage(text: string, ctx: TurnContext, ids: { conver
   if (!ai) return routeByRules(text, ctx.jobs.length > 0);
   return {
     ...ai,
+    intent: ai.intent === 'off_topic' && matchesKb(text) ? 'kb' : ai.intent,
     question: ai.question.trim().slice(0, 1200) || text,
     keywords: ai.keywords.map((k) => k.trim().slice(0, 60)).filter(Boolean).slice(0, 3),
     location: ai.location?.trim().slice(0, 60) || null,

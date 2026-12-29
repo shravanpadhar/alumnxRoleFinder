@@ -19,8 +19,8 @@ See [docs/architecture.md](docs/architecture.md) for the diagram and [docs/decis
 
 | AI step | What it does | Models, in order | Without AI |
 | --- | --- | --- | --- |
-| Understand question | Intent, category, standalone question | Gemini 3.1 Flash-Lite, 3.5 Flash-Lite | Keyword rules |
-| Write answer | Reply with source IDs | Gemini 3.5 Flash-Lite, 3.1 Flash-Lite, gpt-oss-20b | Closest section, word for word |
+| Understand question | Intent, category, standalone question | Gemini 3.1 Flash-Lite, gpt-oss-20b, Gemini 3.5 Flash-Lite | Keyword rules |
+| Write answer | Reply with source IDs | Gemini Helium, 3.5 Flash-Lite, 3.1 Flash-Lite, gpt-oss-120b, gpt-oss-20b | Closest section, word for word |
 | Read resume | Skills profile | gpt-oss-120b, gpt-oss-20b on Groq | Skill dictionary |
 | Review jobs | Reasons, and removal of poor fits | gpt-oss-20b, gpt-oss-120b on Groq | Template reasons |
 | Judge sentiment | Only where nobody gave feedback | Gemini 3.1 Flash-Lite, 3.5 Flash-Lite | Stays pending |
@@ -29,7 +29,16 @@ See [docs/architecture.md](docs/architecture.md) for the diagram and [docs/decis
 An optional **Application Kit** (`FEATURE_APPLICATION_KIT=true`) gives an estimated ATS match, suggested wording, a Word download and outreach drafts.
 
 ## Measured results
-Not measured yet. After deployment, `npm run evals -- https://your-site.vercel.app` writes pass rate, reply time, tokens and cost per question to `evals/results.md` and to the "How it works" page.
+Measured on 29 December 2026 with real Gemini and Groq keys, on a local production build (not yet on Vercel):
+
+| Measure | Result |
+| --- | --- |
+| Passed | 40 of 40 |
+| Reply time, median / 95th percentile | 5.1 s / 13.7 s |
+| Average tokens per question | 8,572 |
+| Average estimated cost per question | $0.00259 at list price |
+
+Two earlier runs the same day passed 39 and 38. Each failure was fixed before the next run, so this set also guided development and is not an independent benchmark. AI replies vary between runs. All answers are in `evals/results.md`. To measure a deployed site, run `npm run evals -- https://your-site.vercel.app`.
 
 ## Run it
 Needs Node 22 or later and free accounts with Neon, Google AI Studio and Groq.

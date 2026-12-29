@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, expect, test, vi } from 'vitest';
 import { assertAllowed, buildArgs, callJobs } from '@/lib/jobs/mcp';
 import { httpUrl, normalizeJobs } from '@/lib/jobs/normalize';
@@ -36,6 +37,24 @@ test('jobs without a web link are dropped', () => {
   expect(jobs).toHaveLength(1);
   expect(jobs[0]).toMatchObject({ title: 'AI Engineer', company: 'Acme', url: 'https://acme.example/1', tags: ['Python', 'RAG'], description: 'Build things' });
   expect(httpUrl('javascript:alert(1)')).toBeNull();
+});
+test('reads the real portal reply', () => {
+  const sample = JSON.parse(readFileSync('tests/fixtures/search_jobs_by_resume.json', 'utf8')) as { content: { text: string }[] };
+  const jobs = normalizeJobs(sample.content[0]!.text, 'resume');
+  expect(jobs).toHaveLength(10);
+  expect(jobs[3]).toMatchObject({
+    title: 'AI Automation Engineer', company: 'DataBeat', location: 'Hyderabad, India', url: 'https://alumnx.com/jobs/7896e8d9',
+    tags: ['Python', 'SQL', 'LangChain', 'FastAPI', 'LangGraph'], description: 'Experience: 0-3 yrs',
+  });
+  expect(jobs.every((j) => j.company !== 'Company not listed' && j.tags.length > 0)).toBe(true);
+  expect(normalizeJobs('No active jobs found matching "data analyst".', 'keyword')).toEqual([]);
+});
+test('reads a real keyword result, which has no company or skills', () => {
+  const [j] = normalizeJobs('Here are jobs matching "ai engineer":\n\n1. **AI Engineer**\n   Mode: remote | Location: India | Experience: 2+ yrs\n   Apply: https://alumnx.com/jobs/abc', 'keyword');
+  expect(j).toMatchObject({ title: 'AI Engineer', company: 'Company not listed', location: 'India (remote)', description: 'Experience: 2+ yrs\nWork mode: remote' });
+});
+test('asks the portal for more than its default ten', () => {
+  expect(buildArgs('search_jobs_by_keyword', { properties: { keyword: { type: 'string' }, topN: { type: 'number' } }, required: ['keyword'] }, 'ai', 'Pune')).toEqual({ keyword: 'ai', topN: 30 });
 });
 test('reads a plain text reply', () => {
   const jobs = normalizeJobs('Found 2 jobs\n1. **AI Engineer**\nCompany: Acme\nLocation: Pune\nLink: https://acme.example/1\n\n2. **Data Analyst**\nCompany: Beta\nApply URL: https://beta.example/2', 'resume');

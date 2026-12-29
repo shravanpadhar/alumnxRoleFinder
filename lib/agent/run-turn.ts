@@ -21,7 +21,7 @@ export function describeJobs(r: Recommendation, basis: 'resume' | 'profile' | 's
   const n = r.jobs.length;
   if (!n) return NO_JOBS;
   const roles = `${n} ${n === 1 ? 'role' : 'roles'}`;
-  if (r.partial) return `Partial matches: I didn't find a strong match today. These ${roles} come closest, with what's missing listed for each.`;
+  if (r.partial) return `Partial matches: I didn't find a strong match today. ${r.jobs.length === 1 ? 'This role comes closest' : `These ${roles} come closest`}, with anything missing listed.`;
   if (basis === 'search') return `I found ${roles} for your search. Send your resume to see how well each one fits you.`;
   return `I found ${roles} that fit your ${basis === 'resume' ? 'resume' : 'saved profile'}, best match first.`;
 }

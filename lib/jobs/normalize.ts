@@ -1,4 +1,5 @@
 import type { Job } from '../types';
+import { NO_COMPANY } from './rank';
 
 type Raw = Record<string, unknown>;
 
@@ -26,7 +27,7 @@ const plain = (s: string) =>
 const list = (v: unknown): string[] =>
   (Array.isArray(v) ? v.map(text) : typeof v === 'string' ? v.split(/[,;|]/) : []).map((s) => s.trim()).filter((s) => s && s.length <= 40);
 
-const URL_FIELDS = ['applyurl', 'url', 'link', 'joburl', 'applylink', 'applicationurl', 'joblink', 'href', 'portalurl'];
+const URL_FIELDS = ['applyurl', 'url', 'link', 'joburl', 'applylink', 'applicationurl', 'joblink', 'href', 'portalurl', 'apply'];
 
 export function httpUrl(v: unknown): string | null {
   if (typeof v !== 'string') return null;
@@ -38,17 +39,30 @@ export function httpUrl(v: unknown): string | null {
   }
 }
 
+/** "Hyderabad, India | India" becomes "Hyderabad, India". */
+function place(raw: Raw): string | null {
+  const parts = plain(text(pick(raw, ['location', 'joblocation', 'locations', 'city', 'place']))).split('|').map((s) => s.trim()).filter(Boolean);
+  const kept = parts.filter((p, i) => !parts.some((o, k) => k !== i && o.includes(p) && (o !== p || k < i))).join(' / ');
+  const remote = /remote/i.test(text(pick(raw, ['mode', 'workmode']))) && !/remote/i.test(kept);
+  return remote ? `${kept} (remote)`.trim() : kept || null;
+}
+
 function toJob(raw: Raw, foundBy: 'resume' | 'keyword'): Job | null {
   const url = URL_FIELDS.map((f) => httpUrl(pick(raw, [f]))).find(Boolean);
   const title = plain(text(pick(raw, ['title', 'jobtitle', 'role', 'position', 'name'])));
   if (!url || !title) return null;
   const date = text(pick(raw, ['postedat', 'posteddate', 'dateposted', 'posted', 'publishedat', 'createdat', 'date']));
+  const experience = text(pick(raw, ['experience', 'experiencerequired']));
+  const mode = text(pick(raw, ['mode', 'workmode']));
   return {
     url, title,
-    company: plain(text(pick(raw, ['company', 'companyname', 'employer', 'organization', 'organisation']))) || 'Company not listed',
-    location: plain(text(pick(raw, ['location', 'joblocation', 'locations', 'city', 'place']))) || null,
+    company: plain(text(pick(raw, ['company', 'companyname', 'employer', 'organization', 'organisation']))) || NO_COMPANY,
+    location: place(raw),
     tags: [...new Set(list(pick(raw, ['tags', 'skills', 'requiredskills', 'keywords', 'techstack', 'technologies'])))].slice(0, 20),
-    description: plain(text(pick(raw, ['description', 'jobdescription', 'summary', 'details', 'snippet', 'body']))).slice(0, 6000),
+    description: [
+      plain(text(pick(raw, ['description', 'jobdescription', 'summary', 'details', 'snippet', 'body']))),
+      experience && `Experience: ${experience}`, mode && `Work mode: ${mode}`,
+    ].filter(Boolean).join('\n').slice(0, 6000),
     postedAt: date && Number.isFinite(Date.parse(date)) ? new Date(date).toISOString() : null,
     foundBy: [foundBy],
   };
@@ -65,7 +79,7 @@ function findList(v: unknown, depth = 0): Raw[] {
   return Object.values(v).flatMap((x) => findList(x, depth + 1));
 }
 
-/** Reads text replies made of "Label: value" lines, with one link per job. */
+/** Reads text replies made of "Label: value" parts, on their own lines or split by "|", with one link per job. */
 function fromText(body: string): Raw[] {
   const jobs: Raw[] = [];
   let current: Raw = {};
@@ -76,12 +90,14 @@ function fromText(body: string): Raw[] {
     if (head) {
       if (Object.keys(current).length) jobs.push({ title: heading, ...current });
       current = {};
-      heading = head[1]!.replace(/\*\*/g, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').trim();
+      const at = head[1]!.match(/^\*\*(.+?)\*\*\s+at\s+(.+)$/);
+      if (at) current.company = at[2]!.trim();
+      heading = (at?.[1] ?? head[1]!).replace(/\*\*/g, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').trim();
     }
     const md = line.match(/\[[^\]]*\]\((https?:\/\/[^)\s]+)\)/);
     if (md) { current.url ??= md[1]; continue; }
-    const field = bare.match(/^([A-Za-z ]{2,24}):\s+(.+)$/);
-    if (field) current[field[1]!] ??= field[2];
+    const fields = bare.split(/\s*\|\s*(?=[A-Za-z ]{2,24}:\s)/).map((s) => s.match(/^([A-Za-z ]{2,24}):\s+(.+)$/));
+    if (fields[0]) for (const f of fields) { if (f) current[f[1]!] ??= f[2]; }
     else if (/^https?:\/\/\S+$/.test(bare)) current.url ??= bare;
   }
   if (Object.keys(current).length) jobs.push({ title: heading, ...current });

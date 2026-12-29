@@ -62,7 +62,7 @@ export async function callAI<S extends z.ZodType>(req: AiRequest<S>): Promise<z.
     if (!usable.has(m.id)) continue;
     for (let attempt = 0; attempt < 2; attempt++) {
       const thinking = !noThinking.has(m.id);
-      const signal = AbortSignal.timeout(timeoutMs);
+      const signal = AbortSignal.timeout(m.trial ? Math.min(m.trial.timeoutMs, timeoutMs) : timeoutMs);
       const started = performance.now();
       let tokens = NO_TOKENS;
       let error: string | null = null;
@@ -85,7 +85,7 @@ export async function callAI<S extends z.ZodType>(req: AiRequest<S>): Promise<z.
       });
       if (error === null) return data!;
       console.warn(JSON.stringify({ where: 'ai', stage: req.usageStage ?? req.stage, model: m.id, code: error }));
-      if (error === '429') await coolModel(m.id);
+      if (error === '429' || (m.trial && (error === '503' || error === 'timeout'))) await coolModel(m.id);
       // A 400 can mean the model does not accept the thinking option: try once without it.
       if (error === '400' && thinking) { noThinking.add(m.id); continue; }
       break;

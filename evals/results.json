@@ -1,1 +1,9 @@
-{ "date": null, "passed": 0, "total": 40, "medianMs": 0, "p95Ms": 0, "avgTokens": 0, "avgCostUsd": 0 }
+{
+  "date": "2026-12-29",
+  "passed": 40,
+  "total": 40,
+  "medianMs": 5056,
+  "p95Ms": 13704,
+  "avgTokens": 8572,
+  "avgCostUsd": 0.0025865297499999993
+}

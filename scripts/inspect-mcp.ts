@@ -5,8 +5,10 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 const ALLOWED = ['search_jobs_by_keyword', 'search_jobs_by_resume'];
 const url = process.env.ALUMNX_MCP_URL?.trim();
 if (!url) { console.error('ALUMNX_MCP_URL is not set in .env.local'); process.exit(1); }
-const token = new URL(url).pathname.split('/').filter(Boolean).at(-1) ?? url;
-const redact = (s: string) => s.replaceAll(url, '[redacted]').replaceAll(token, '[redacted]');
+// The secret is not always the last part of the link, so every long part is hidden.
+const link = new URL(url);
+const secrets = [url, ...link.pathname.split('/'), ...link.searchParams.values()].filter((s) => s.length >= 12);
+const redact = (s: string) => secrets.reduce((out, v) => out.replaceAll(v, '[redacted]'), s);
 
 const RESUME = `Data Analyst
 Summary: 2 years of experience in reporting for a made-up retail company in Pune, India.

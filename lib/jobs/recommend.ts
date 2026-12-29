@@ -7,13 +7,17 @@ import { q } from '../db/client';
 import type { Job, Profile, RankedJob } from '../types';
 import { callJobs } from './mcp';
 import { normalizeJobs } from './normalize';
-import { canon, hasTerm, mergeJobs, rankJobs } from './rank';
+import { REMOTE, canon, hasTerm, inPlace, mergeJobs, rankJobs } from './rank';
 
 export async function searchKeyword(keyword: string, location: string | null): Promise<Job[]> {
   const key = createHash('sha256').update(`${keyword.toLowerCase()}|${location?.toLowerCase() ?? ''}`).digest('hex');
   const [hit] = await q<{ jobs: Job[] }>('select jobs from job_cache where key = $1 and expires_at > now()', [key]);
   if (hit) return hit.jobs;
-  const jobs = normalizeJobs(await callJobs('search_jobs_by_keyword', keyword, location), 'keyword');
+  const search = async (text: string) => normalizeJobs(await callJobs('search_jobs_by_keyword', text, location), 'keyword');
+  let jobs = await search(keyword);
+  // The portal matches the exact phrase. "data analyst" can find nothing while "analyst" does; ranking then sorts by title.
+  const last = keyword.trim().split(/\s+/).at(-1)!;
+  if (!jobs.length && last !== keyword.trim() && last.length > 3) jobs = await search(last);
   if (jobs.length) {
     await q(
       `insert into job_cache (key, jobs, expires_at) values ($1, $2::jsonb, now() + interval '30 minutes')
@@ -50,7 +54,7 @@ async function review(ranked: RankedJob[], profile: Profile, ids: { conversation
     const r = byIndex.get(i);
     if (!r) return [job];
     if (r.fit === 'poor') return [];
-    return [reasonIsGrounded(r.reason, job) ? { ...job, reason: r.reason.trim() } : job];
+    return [reasonIsGrounded(r.reason, job) ? { ...job, reason: r.reason.trim().replace(/^[a-z]/, (c) => c.toUpperCase()) } : job];
   });
 }
 
@@ -60,6 +64,12 @@ export function reasonIsGrounded(reason: string, job: RankedJob): boolean {
   const have = new Set(job.matched.map(canon));
   const lacks = job.tags.map(canon).filter((t) => !have.has(t));
   return job.matched.some((s) => hasTerm(reason, s)) && !lacks.some((t) => hasTerm(reason, t));
+}
+
+/** If the AI review rejects every job, the closest rule-ranked ones are shown as partial matches, not an empty list. */
+export function chooseReviewed(ranked: RankedJob[], reviewed: RankedJob[]): Recommendation {
+  if (reviewed.length || !ranked.length) return choose(reviewed);
+  return { jobs: ranked.filter((j) => j.score > 0).slice(0, 3), partial: true };
 }
 
 export function choose(ranked: RankedJob[]): Recommendation {
@@ -80,13 +90,19 @@ export async function recommendForProfile(
     ...keywords.map((k) => searchKeyword(k, null)),
   ]);
   onRank();
-  return trim(choose(await review(rankJobs(found, profile), profile, ids)));
+  const ranked = rankJobs(found, profile);
+  const reviewed = await review(ranked, profile, ids);
+  if (ranked.length && !reviewed.length) console.warn(JSON.stringify({ where: 'jobs', code: 'REVIEW_REJECTED_ALL', count: ranked.length }));
+  return trim(chooseReviewed(ranked, reviewed));
 }
 
 export async function recommendForKeywords(
   keywords: string[], location: string | null, profile: Profile | null, ids: { conversationId: string; turnId: string }, onRank: () => void,
 ): Promise<Recommendation> {
-  const found = await gather(keywords.map((k) => searchKeyword(k, location)));
+  const all = await gather(keywords.map((k) => searchKeyword(k, location)));
+  // The portal has no location filter. If nothing is in that place, other places are shown with a note.
+  const near = location ? all.filter((j) => inPlace(j.location, location) || REMOTE.test(j.location ?? '')) : all;
+  const found = near.length ? near : all;
   onRank();
   const target: Profile = {
     headline: '', skills: [], yearsExperience: null, qualifications: [], country: null, preferredLocations: [], ...profile,
@@ -94,5 +110,5 @@ export async function recommendForKeywords(
     ...(location ? { preferredLocations: [location] } : {}),
   };
   const ranked = rankJobs(found, target);
-  return trim(choose(profile ? await review(ranked, target, ids) : ranked));
+  return trim(profile ? chooseReviewed(ranked, await review(ranked, target, ids)) : choose(ranked));
 }

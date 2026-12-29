@@ -43,6 +43,7 @@ function hasSkill(job: Job, skill: string): boolean {
 
 export function requiredYears(text: string): number | null {
   const s = text.replace(/[\u2010-\u2015]/g, '-');
+  if (/experience:\s*fresher/i.test(s)) return 0;
   const m = s.match(/(\d{1,2})\s*(?:\+|(?:-|to)\s*\d{1,2})?\s*\+?\s*(?:years|yrs)/i);
   return m ? Number(m[1]) : null;
 }
@@ -58,7 +59,15 @@ function titleFit(title: string, targets: string[]): number {
   }));
 }
 
-const REMOTE = /\b(remote|work from home|wfh|anywhere)\b/i;
+const CITIES = [['bengaluru', 'bangalore'], ['gurugram', 'gurgaon'], ['mumbai', 'bombay'], ['chennai', 'madras'], ['delhi', 'ncr']];
+/** True if the job is in this place, under any common name for it. */
+export function inPlace(location: string | null, wanted: string): boolean {
+  const loc = (location ?? '').toLowerCase(), w = wanted.toLowerCase().trim();
+  const names = CITIES.find((c) => c.some((n) => w.includes(n))) ?? [w];
+  return names.some((n) => n !== '' && loc.includes(n));
+}
+
+export const REMOTE = /\b(remote|work from home|wfh|anywhere)\b/i;
 const US_ONLY = /\b(us|u\.s\.|united states|usa)[- ]*(?:based )?only\b|must be (?:based|located) in the (?:us|united states)|us work authorization/i;
 
 export function rankJobs(jobs: Job[], profile: Profile, now = new Date()): RankedJob[] {
@@ -95,7 +104,7 @@ export function rankJobs(jobs: Job[], profile: Profile, now = new Date()): Ranke
       notes.push('US-based applicants only');
     } else if (job.location) {
       const loc = job.location.toLowerCase();
-      const near = profile.preferredLocations.some((p) => loc.includes(p.toLowerCase()));
+      const near = profile.preferredLocations.some((p) => inPlace(job.location, p));
       const home = country !== null && loc.includes(country);
       if (country || profile.preferredLocations.length) {
         parts.push([10, near || REMOTE.test(job.location) ? 1 : home ? 0.8 : 0]);
@@ -114,12 +123,16 @@ export function rankJobs(jobs: Job[], profile: Profile, now = new Date()): Ranke
     const reason = matched.length
       ? `Your ${matched.slice(0, 3).join(', ')} experience matches this role.`
       : skills.length
-        ? 'The title is close to your target roles, but few listed skills match.'
+        ? job.tags.length
+          ? 'The title is close to your target roles, but few listed skills match.'
+          : 'The title is close to your target roles. This listing does not show its skills here.'
         : 'The title matches your search. Send your resume for a personal match.';
     return { ...job, score: Math.round(Math.min(raw, cap)), matched, missing, notes, reason };
   });
   return ranked.sort((a, b) => b.score - a.score || a.url.localeCompare(b.url));
 }
+
+export const NO_COMPANY = 'Company not listed';
 
 export function mergeJobs(lists: Job[][]): Job[] {
   const byUrl = new Map<string, Job>();
@@ -130,6 +143,7 @@ export function mergeJobs(lists: Job[][]): Job[] {
     else {
       seen.foundBy = [...new Set([...seen.foundBy, ...job.foundBy])];
       seen.tags = [...new Set([...seen.tags, ...job.tags])];
+      if (seen.company === NO_COMPANY) seen.company = job.company;
       if (job.description.length > seen.description.length) seen.description = job.description;
     }
   }
