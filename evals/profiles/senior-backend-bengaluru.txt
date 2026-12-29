@@ -1,0 +1,18 @@
+Rohan Sample
+Bengaluru, India | rohan.madeup@example.com | 9876501234
+
+SUMMARY
+Backend engineer with 8 years of experience building payment and order systems.
+
+EXPERIENCE
+Senior Backend Engineer, Example Payments, Bengaluru, 2021 - 2026
+• Designed Java and Spring Boot services that handle 2,000 requests a second
+• Moved order events to Kafka and cut failed orders by 18%
+Backend Engineer, Sample Retail, Pune, 2018 - 2021
+• Built REST APIs with Java and PostgreSQL
+
+EDUCATION
+B.E. Computer Science, Sample University, 2014 - 2018
+
+SKILLS
+Java, Spring Boot, Kafka, PostgreSQL, Redis, Docker, Kubernetes, AWS

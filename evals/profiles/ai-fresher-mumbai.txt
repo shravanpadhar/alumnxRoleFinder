@@ -1,0 +1,22 @@
+Asha Verma-Rao
+Mumbai, Maharashtra | asha.madeup@example.com | +91 98765 43210 | linkedin.com/in/asha-madeup
+Date of birth: 4 March 2004
+
+SUMMARY
+Computer engineering graduate looking for a first AI engineering role in Mumbai or remote.
+
+EXPERIENCE
+AI Intern, Example Labs, Mumbai, Jan 2026 - Jun 2026
+• Worked on support chatbot in Python with LangChain
+• Added document search (RAG) for 400 help articles using FastAPI
+• Made reports about answer quality every week
+
+PROJECTS
+Resume Q&A Bot, 2025
+• Built a question answering bot over PDFs with LLM APIs and a vector database
+
+EDUCATION
+B.Tech Computer Engineering, Example Institute of Technology, 2022 - 2026
+
+SKILLS
+Python, LangChain, RAG, FastAPI, LLM APIs, SQL, Git
