@@ -29,6 +29,7 @@
 | Answer model | Gemini Helium is tried first, then the specified Flash-Lite models | Stronger and free, and better on a Hinglish question in a small trial on 29 December 2026. It was often overloaded (503), so it has a 6.5-second limit and rests for a minute after a failure. Its list price is higher, so estimated cost per answer is higher |
 | Router backup | 3.5-second limit, then gpt-oss-20b on Groq | With real keys on 29 December 2026, Gemini sometimes took over 20 seconds here. In 40 questions, successful calls took 1.4 s (median) and Groq 0.7 s |
 | Optional keys | The site runs without AI or MCP keys and uses the fallback paths | `/api/health` shows which keys are missing |
+| Chat look | WhatsApp layout, colours, wallpaper and message styles, with our own name, profile picture and drawings | The guide asks for a web app that replicates the WhatsApp chat experience. The logo is not used, so nobody mistakes it for an official product |
 
 ## MCP input schemas and response shape
 Recorded on 29 December 2026 with `npm run mcp:inspect`. Samples are in `tests/fixtures/`.

@@ -1,5 +1,5 @@
 'use client';
-import { ArrowDown } from 'lucide-react';
+import { ArrowDown, Lock } from 'lucide-react';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { ErrorText, Skeleton } from '@/components/ui';
 import { dayLabel } from '@/lib/client';
@@ -53,8 +53,10 @@ export function MessageList(p: Props) {
           atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
           if (atBottom.current) setUnseen(false);
         }}>
+        {p.loadState === 'ready' && <p className="safe-note"><Lock size={12} strokeWidth={2.25} aria-hidden="true" />Answers come from the Alumnx Knowledge Base. Your resume file is read once and never stored.</p>}
         {empty && (
           <>
+            <div className="day">Today</div>
             <div className="bubble bubble-in"><p>{GREETING}</p></div>
             <div className="starters">{STARTERS.map((s) => <button key={s} type="button" className="btn" onClick={() => p.onStarter(s)}>{s}</button>)}</div>
           </>

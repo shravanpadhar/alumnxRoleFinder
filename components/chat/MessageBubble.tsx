@@ -1,6 +1,6 @@
 'use client';
 import * as Popover from '@radix-ui/react-popover';
-import { Check, CheckCheck, Clock, Copy, EllipsisVertical, FileText, Info } from 'lucide-react';
+import { Check, CheckCheck, ChevronDown, Clock, Copy, FileText, Info } from 'lucide-react';
 import { useState } from 'react';
 import { ErrorText, ICON } from '@/components/ui';
 import { clock, isHindi } from '@/lib/client';
@@ -18,7 +18,7 @@ export function UserBubble({ message: m, stageText, onRetry }: { message: ChatMe
   return (
     <div className={`bubble bubble-out ${m.fresh ? 'fresh' : ''}`} lang={isHindi(m.content) ? 'hi' : undefined}>
       <span className="sr-only">You: </span>
-      {m.kind === 'resume' ? <ResumeCard message={m} stageText={stageText} /> : <p className="whitespace-pre-wrap">{m.content}</p>}
+      {m.kind === 'resume' ? <ResumeCard message={m} stageText={stageText} /> : <p className="body whitespace-pre-wrap">{m.content}</p>}
       <div className="meta">
         <time dateTime={m.createdAt}>{clock(m.createdAt)}</time>
         <Tick size={16} strokeWidth={2} className={m.delivery === 'answered' ? 'ticks' : ''} aria-hidden="true" />
@@ -62,26 +62,24 @@ export function AssistantBubble({ message: m, onInfo, onFeedback, onImprove }: A
     setMenu(false);
   };
   return (
+    <>
     <div className={`bubble bubble-in ${m.jobs ? 'job-list' : ''} ${m.fresh ? 'fresh' : ''}`} lang={isHindi(m.content) ? 'hi' : undefined}>
       <span className="sr-only">alumnxRoleFinder: </span>
+      <Popover.Root open={menu} onOpenChange={setMenu}>
+        <Popover.Trigger className="menu-btn" aria-label="Message options" title="Copy, or see tokens and cost"><ChevronDown size={18} strokeWidth={2} aria-hidden="true" /></Popover.Trigger>
+        <Popover.Portal>
+          <Popover.Content className="pop" align="end" sideOffset={4} aria-label="Message options">
+            <button type="button" onClick={() => void copy()}><Copy {...ICON} />Copy</button>
+            <button type="button" onClick={() => { setMenu(false); onInfo(); }}><Info {...ICON} />Message info</button>
+          </Popover.Content>
+        </Popover.Portal>
+      </Popover.Root>
       <RichText>{m.content}</RichText>
       {m.jobs && <JobList jobs={m.jobs} onImprove={onImprove} />}
       <SourceChips message={m} onOpen={onInfo} />
-      <div className="foot">
-        <FeedbackControl value={m.feedback} onSave={onFeedback} />
-        <span className="ml-auto flex items-center gap-1">
-          <time className="num" style={{ fontSize: 12.5 }} dateTime={m.createdAt}>{copied ? 'Copied' : clock(m.createdAt)}</time>
-          <Popover.Root open={menu} onOpenChange={setMenu}>
-            <Popover.Trigger className="menu-btn" aria-label="Message options"><EllipsisVertical size={18} strokeWidth={1.75} aria-hidden="true" /></Popover.Trigger>
-            <Popover.Portal>
-              <Popover.Content className="pop" align="end" sideOffset={4} aria-label="Message options">
-                <button type="button" onClick={() => void copy()}><Copy {...ICON} />Copy</button>
-                <button type="button" onClick={() => { setMenu(false); onInfo(); }}><Info {...ICON} />Message info</button>
-              </Popover.Content>
-            </Popover.Portal>
-          </Popover.Root>
-        </span>
-      </div>
+      <div className="meta"><time className="num" dateTime={m.createdAt}>{copied ? 'Copied' : clock(m.createdAt)}</time></div>
     </div>
+    <FeedbackControl value={m.feedback} onSave={onFeedback} />
+    </>
   );
 }

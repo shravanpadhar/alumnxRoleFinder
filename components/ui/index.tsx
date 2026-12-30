@@ -16,6 +16,17 @@ export function Mark({ size = 32 }: { size?: number }) {
   );
 }
 
+/** The assistant's round profile picture, with the same line as the mark. */
+export function Avatar({ size = 40 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" className="shrink-0">
+      <circle cx="16" cy="16" r="16" fill="#f36b22" />
+      <path d="M8 20c5 0 4-8 9-8h4" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" />
+      <circle cx="23" cy="12" r="2.8" fill="#fff" />
+    </svg>
+  );
+}
+
 export function ErrorText({ children, action, onAction }: { children: ReactNode; action?: string; onAction?: () => void }) {
   return (
     <p className="error-text" role="alert">

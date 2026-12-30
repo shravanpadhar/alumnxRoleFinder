@@ -54,6 +54,12 @@ export async function postTurn(url: string, body: FormData | object, onEvent: (e
 export const usd = (n: number) => (n === 0 ? '$0' : n < 0.0001 ? '<$0.0001' : n < 1 ? `$${n.toFixed(4)}` : `$${n.toFixed(2)}`);
 export const count = (n: number) => n.toLocaleString('en-IN');
 export const compact = (n: number) => new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
+export function toggleTheme() {
+  const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = next;
+  try { localStorage.setItem('theme', next); } catch { /* storage is blocked */ }
+}
+
 export const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
 
 export function dayLabel(iso: string): string {

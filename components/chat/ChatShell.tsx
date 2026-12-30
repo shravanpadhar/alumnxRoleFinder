@@ -65,7 +65,7 @@ export function ChatShell({ kitEnabled }: { kitEnabled: boolean }) {
         <ConversationList list={chat.list} error={chat.listError} search={chat.search} currentId={chat.id} onSearch={chat.setSearch}
           onRetry={() => void chat.refreshList(chat.search)} onOpen={openChat} onMemory={() => openPanel({ kind: 'memory' })} />
         <section className="pane pane-chat" aria-label="Chat">
-          <ChatHeader subtitle={stageText ?? 'Assistant for Alumnx AI Labs'} canDelete={chat.id !== null && chat.loadState === 'ready'}
+          <ChatHeader subtitle={stageText ? `${stageText}…` : online ? 'online' : 'waiting for network'} canDelete={chat.id !== null && chat.loadState === 'ready'}
             onBack={() => setView('list')} onMemory={() => openPanel({ kind: 'memory' })} onDelete={() => { setDeleteFailed(false); setConfirmDelete(true); }} />
           <MessageList messages={chat.messages} loadState={chat.loadState} stageText={stageText} slow={slow}
             onStarter={(t) => { if (t === RESUME_STARTER) setUpload(true); else void chat.send({ text: t }); }}

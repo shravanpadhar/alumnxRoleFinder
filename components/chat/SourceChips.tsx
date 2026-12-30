@@ -18,7 +18,7 @@ export function SourceChips({ message, onOpen }: { message: Pick<StoredMessage, 
   return (
     <div className="sources">
       {groupSources(message.sources).map((s) => (
-        <button key={s.id} type="button" className="source" onClick={() => onOpen(s.id)}>Source: {s.id} {s.title}</button>
+        <button key={s.id} type="button" className="source" onClick={() => onOpen(s.id)}><span><b>Knowledge Base</b>{s.id} {s.title}</span></button>
       ))}
     </div>
   );

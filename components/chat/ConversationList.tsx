@@ -1,8 +1,8 @@
 'use client';
-import { Plus } from 'lucide-react';
+import { ChartNoAxesColumn, CircleHelp, Lock, MessageSquarePlus, MessageSquareText, Search, Sparkles, SunMoon } from 'lucide-react';
 import Link from 'next/link';
-import { ErrorText, ICON, Mark, Skeleton } from '@/components/ui';
-import { clock, dayLabel } from '@/lib/client';
+import { Avatar, ErrorText, ICON, Skeleton } from '@/components/ui';
+import { clock, dayLabel, toggleTheme } from '@/lib/client';
 import type { ConversationItem } from '@/lib/types';
 
 interface Props {
@@ -16,15 +16,26 @@ interface Props {
   onMemory: () => void;
 }
 
+const RAIL = { size: 22, strokeWidth: 1.75, 'aria-hidden': true } as const;
+
 export function ConversationList({ list, error, search, currentId, onSearch, onRetry, onOpen, onMemory }: Props) {
   return (
     <nav className="pane pane-list" aria-label="Your chats">
-      <div className="bar bar-brand">
-        <Mark />
-        <h2 className="flex-1">alumnxRoleFinder</h2>
-        <button type="button" className="icon-btn" aria-label="New chat" onClick={() => onOpen(null)}><Plus {...ICON} /></button>
+      <div className="rail">
+        <button type="button" aria-current="page" title="Chats" onClick={() => onOpen(currentId)}><MessageSquareText {...RAIL} /><span>Chats</span></button>
+        <button type="button" title="What I remember" onClick={onMemory}><Sparkles {...RAIL} /><span>Memory</span></button>
+        <Link href="/dashboard" title="Dashboard"><ChartNoAxesColumn {...RAIL} /><span>Dashboard</span></Link>
+        <Link href="/how-it-works" title="How it works" className="push"><CircleHelp {...RAIL} /><span>How it works</span></Link>
+        <Link href="/privacy" title="Privacy"><Lock {...RAIL} /><span>Privacy</span></Link>
+        <button type="button" className="only-wide" title="Light or dark theme" onClick={toggleTheme}><SunMoon {...RAIL} /><span>Light or dark theme</span></button>
       </div>
-      <div className="p-3">
+      <div className="list-main">
+      <div className="list-head">
+        <h2>alumnxRoleFinder</h2>
+        <button type="button" className="icon-btn" aria-label="New chat" title="New chat" onClick={() => onOpen(null)}><MessageSquarePlus {...ICON} size={22} /></button>
+      </div>
+      <div className="search-box">
+        <Search size={18} strokeWidth={2} aria-hidden="true" />
         <input className="search" type="search" placeholder="Search chats" aria-label="Search chats" value={search} onChange={(e) => onSearch(e.target.value)} />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
@@ -33,17 +44,14 @@ export function ConversationList({ list, error, search, currentId, onSearch, onR
             : !list.length ? <p className="small muted p-4">{search ? 'No chats match that search.' : 'Your chats will appear here.'}</p>
               : list.map((c) => (
                 <button key={c.id} type="button" className="row" aria-current={c.id === currentId} onClick={() => onOpen(c.id)}>
-                  <strong>{c.title}</strong>
-                  <span>{c.preview.replace(/[*#_]/g, '')}</span>
-                  <span>{dayLabel(c.updatedAt) === 'Today' ? clock(c.updatedAt) : dayLabel(c.updatedAt)}</span>
+                  <Avatar size={49} />
+                  <span className="row-text">
+                    <span className="row-top"><strong>{c.title}</strong><time dateTime={c.updatedAt}>{dayLabel(c.updatedAt) === 'Today' ? clock(c.updatedAt) : dayLabel(c.updatedAt)}</time></span>
+                    <span className="row-preview">{c.preview.replace(/[*#_]/g, '')}</span>
+                  </span>
                 </button>
               ))}
       </div>
-      <div className="list-links">
-        <button type="button" onClick={onMemory}>What I remember</button>
-        <Link href="/how-it-works">How it works</Link>
-        <Link href="/privacy">Privacy</Link>
-        <Link href="/dashboard">Dashboard</Link>
       </div>
     </nav>
   );
