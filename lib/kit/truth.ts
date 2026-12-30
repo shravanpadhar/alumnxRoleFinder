@@ -28,13 +28,15 @@ export function overstates(before: string, after: string, isSummary: boolean): s
   return [...boasts, ...moved];
 }
 
-/** Cuts an added ending such as ", automating data refresh" unless its words come from the original line. */
+/** Cuts an added ending such as ", automating data refresh" unless its words come from the original line. Empty if the cut would lose part of that line. */
 export function trimTail(before: string, after: string): string {
   const m = after.match(/^(.+?),\s+(?:thereby\s+|while\s+)?[a-z]+ing\b([^,]*)$/i);
   if (!m) return after;
   const own = before.toLowerCase();
   const words = m[2]!.toLowerCase().match(/[a-z]{4,}|\d+/g) ?? [];
-  return words.length > 0 && words.every((w) => own.includes(w)) ? after : m[1]!;
+  if (words.length > 0 && words.every((w) => own.includes(w))) return after;
+  const cut = m[1]!.toLowerCase();
+  return words.filter((w) => own.includes(w) && !cut.includes(w)).length >= 2 ? '' : m[1]!;
 }
 
 const ROLE = /\b(?:engineer|developer|scientist|analyst|architect|manager|lead|consultant|specialist|administrator|designer|researcher|intern|head|director|senior|junior|principal|founder)s?\b/gi;
@@ -55,9 +57,11 @@ export const onlyReordered = (before: string, after: string) => {
 export const lostSkills = (before: string, after: string, terms: string[]) =>
   [...terms, ...findSkills(before)].filter((t) => hasTerm(before, t) && !hasTerm(after, t));
 
+const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 /** Numbers the line has now but the rewrite leaves out. They are often the strongest part of a bullet. */
 export const lostNumbers = (before: string, after: string) => {
   const kept = new Set(numbers(after));
+  WORDS.forEach((w, n) => { if (new RegExp(`\\b${w}\\b`, 'i').test(after)) kept.add(n); });
   return numbers(before).filter((n) => !kept.has(n));
 };
 

@@ -43,7 +43,8 @@ test('an edit cannot drop a skill the line already names', () => {
   expect(lostSkills('Cleaned data in Excel and Python', 'Cleaned data using Python', [])).toEqual(['Excel']);
   expect(lostSkills('Cleaned data in Excel', 'Prepared data in Excel', ['Excel'])).toEqual([]);
   expect(lostNumbers('Built 2 flows for 50,000+ records', 'Created flows for 50,000+ records')).toHaveLength(1);
-  expect(lostNumbers('Built 2 flows', 'Created 2 flows')).toEqual([]);
+  expect(lostNumbers('Built 2 flows', 'Created two flows')).toEqual([]);
+  expect(trimTail('Grades runs on 120 cases; blocks worse pull requests', 'Graded runs on 120 cases, blocking low-quality pull requests')).toBe('');
 });
 test('a rewrite cannot claim more than its own line', () => {
   expect(overstates('Built sales dashboards in Power BI', 'Developed sales dashboards in Power BI using SQL', false)).toEqual(['SQL']);
