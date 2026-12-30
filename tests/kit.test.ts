@@ -5,7 +5,7 @@ import { fitLinkedin, template } from '@/lib/kit/outreach';
 import { atsScore, groundRequirements, pickRequirements, type Requirement } from '@/lib/kit/score';
 import { finalBlocks, skillsLine } from '@/lib/kit/final';
 import { descriptionFrom, isJobPage } from '@/lib/jobs/page';
-import { editClaims, lostSkills, newClaims, onlyReordered, overstates, trimTail } from '@/lib/kit/truth';
+import { editClaims, lostSkills, newClaims, newRole, onlyReordered, overstates, trimTail } from '@/lib/kit/truth';
 import { readResume } from '@/lib/resume/read';
 
 const LINES = ['[name]', '[email] | [phone]', '', 'EXPERIENCE', 'AI Intern, Example Labs, 2023 - 2024', '• Built a chatbot in Python', 'for 200 users', '• Made reports', 'EDUCATION', 'B.Tech, 2024', 'SKILLS', 'Python, LLMs'];
@@ -56,6 +56,10 @@ test('invented endings are cut and reordering is not a change', () => {
   expect(trimTail('Moved order events to Kafka and cut failed orders by 18%', real)).toBe(real);
   expect(onlyReordered('SQL, Python, Excel', 'Python, SQL, Excel')).toBe(true);
   expect(onlyReordered('Wrote SQL', 'Developed SQL')).toBe(false);
+});
+test('a rewrite cannot change the job title', () => {
+  expect(newRole('Data analyst with 2 years of experience', 'Data Engineer with 2 years of experience')).toEqual(['engineer']);
+  expect(newRole('Data analyst with 2 years', 'Data analyst with 2 years in retail')).toEqual([]);
 });
 test('confirmed skills join the skills line, or start a section', () => {
   const b = layoutByRules(LINES);

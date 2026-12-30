@@ -4,7 +4,7 @@
 
 A WhatsApp-style AI agent for Alumnx AI Labs. It answers questions about programs, cohorts and careers from the Alumnx Knowledge Base, shows the source of each answer, and says so when the answer is not there. Send a resume and it ranks live openings from the Alumnx Jobs portal, with a reason for each match.
 
-- **Live link:** not deployed yet
+- **Live link:** https://alumnxrolefinder.vercel.app
 - **Dashboard:** `/dashboard`. The passcode is shared in the submission form. `/dashboard/sample` shows made-up data and needs no passcode.
 
 ## The customer and the problem
@@ -29,16 +29,16 @@ See [docs/architecture.md](docs/architecture.md) for the diagram and [docs/decis
 An optional **Application Kit** (`FEATURE_APPLICATION_KIT=true`) shows the full job next to your resume with weak lines in red, then creates an ATS-friendly version with its new estimated score, a Word download, an Apply link and outreach drafts.
 
 ## Measured results
-Measured on 29 December 2026 with real Gemini and Groq keys, on a local production build (not yet on Vercel):
+Measured on 30 December 2026 on the live site:
 
 | Measure | Result |
 | --- | --- |
-| Passed | 40 of 40 |
-| Reply time, median / 95th percentile | 5.1 s / 13.7 s |
-| Average tokens per question | 8,572 |
-| Average estimated cost per question | $0.00259 at list price |
+| Passed | 39 of 40 |
+| Reply time, median / 95th percentile | 2.1 s / 4.3 s |
+| Average tokens per question | 8,379 |
+| Average estimated cost per question | $0.00271 at list price |
 
-Two earlier runs the same day passed 39 and 38. Each failure was fixed before the next run, so this set also guided development and is not an independent benchmark. AI replies vary between runs. All answers are in `evals/results.md`. To measure a deployed site, run `npm run evals -- https://your-site.vercel.app`.
+The one failure was a hostel question that got a polite "outside what I can help with" instead of "not in the Knowledge Base". Asked again three times, it passed each time. Three earlier local runs passed 39, 38 and 40, with fixes in between, so this set also guided development and is not an independent benchmark. AI replies vary between runs. All answers are in `evals/results.md`. To measure a deployed site, run `npm run evals -- https://your-site.vercel.app`.
 
 ## Run it
 Needs Node 22 or later and free accounts with Neon, Google AI Studio and Groq.

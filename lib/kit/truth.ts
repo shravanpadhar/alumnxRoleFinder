@@ -37,6 +37,14 @@ export function trimTail(before: string, after: string): string {
   return words.length > 0 && words.every((w) => own.includes(w)) ? after : m[1]!;
 }
 
+const ROLE = /\b(?:engineer|developer|scientist|analyst|architect|manager|lead|consultant|specialist|administrator|designer|researcher|intern|head|director|senior|junior|principal|founder)s?\b/gi;
+
+/** A rewrite may not give the person a different job title or level, such as the title of the job itself. */
+export const newRole = (before: string, after: string): string[] => {
+  const own = before.toLowerCase();
+  return (after.toLowerCase().match(ROLE) ?? []).filter((w) => !own.includes(w.replace(/s$/, '')));
+};
+
 /** True when the rewrite only moves the same words around. */
 export const onlyReordered = (before: string, after: string) => {
   const key = (s: string) => (s.toLowerCase().match(/[a-z0-9+#.]*[a-z0-9+#]/g) ?? []).sort().join(' ');

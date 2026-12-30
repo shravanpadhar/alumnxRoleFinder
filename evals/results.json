@@ -1,9 +1,9 @@
 {
-  "date": "2026-12-29",
-  "passed": 40,
+  "date": "2026-12-30",
+  "passed": 39,
   "total": 40,
-  "medianMs": 5056,
-  "p95Ms": 13704,
-  "avgTokens": 8572,
-  "avgCostUsd": 0.0025865297499999993
+  "medianMs": 2129,
+  "p95Ms": 4323,
+  "avgTokens": 8379,
+  "avgCostUsd": 0.0027099815
 }

@@ -6,7 +6,7 @@ import { q } from '../db/client';
 import { budget, type KitInput } from './job';
 import { applyLayout, clearLayout, editable, layoutByRules } from './layout';
 import { atsScore, pickRequirements } from './score';
-import { editClaims, lostSkills, onlyReordered, overstates, trimTail } from './truth';
+import { editClaims, lostSkills, newRole, onlyReordered, overstates, trimTail } from './truth';
 import type { KitReview } from './types';
 
 export async function reviewResume(k: KitInput, conversationId: string): Promise<KitReview> {
@@ -32,7 +32,7 @@ export async function reviewResume(k: KitInput, conversationId: string): Promise
     const b = blocks[e.block];
     const { after } = e;
     if (!editable(b) || seen.has(e.block) || !after || onlyReordered(b.text, after) || after.length > 600) return false;
-    if (editClaims(after, resume, named).length || overstates(b.text, after, b.role === 'text').length || lostSkills(b.text, after, named).length) return false;
+    if (editClaims(after, resume, named).length || newRole(b.text, after).length || overstates(b.text, after, b.role === 'text').length || lostSkills(b.text, after, named).length) return false;
     seen.add(e.block);
     return true;
   }).slice(0, 10).map((e) => ({ block: e.block, after: e.after, reason: e.reason.trim().slice(0, 160) }));
