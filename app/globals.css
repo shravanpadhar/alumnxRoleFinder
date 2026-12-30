@@ -268,12 +268,12 @@ table.data { width: 100%; border-collapse: collapse; font-size: 14px; line-heigh
 .kit-line.mark-done { background: var(--mark-done); }
 .kit-line.heading { margin-top: 12px; font-size: 16px; font-weight: 700; }
 .kit-line.name, .kit-line.entry { font-weight: 700; }
+.kit-line .was { font-weight: 400; color: var(--muted); }
+.kit-line .link { font-size: 13px; min-height: 28px; margin-right: 12px; }
+.jd { font-size: 14px; line-height: 21px; white-space: pre-line; overflow-wrap: anywhere; }
 .kit-line small { display: block; font-size: 12.5px; line-height: 16px; font-weight: 600; }
 .kit-line[aria-current='true'] { outline: 2px solid var(--link); outline-offset: -2px; }
 .kit-foot { flex: none; padding: 12px 20px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
-.steps { display: flex; gap: 4px 20px; flex-wrap: wrap; }
-.steps button { min-height: 44px; border: 0; border-bottom: 3px solid transparent; background: none; font-size: 15px; font-weight: 600; color: var(--muted); }
-.steps button[aria-current='step'] { color: var(--ink); border-bottom-color: var(--brand); }
 
 @media (max-width: 767px) {
   .only-mobile { display: grid; }

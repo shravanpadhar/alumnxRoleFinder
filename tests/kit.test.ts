@@ -3,7 +3,9 @@ import { buildDocx, fileName } from '@/lib/kit/build-docx';
 import { applyLayout, editable, layoutByRules } from '@/lib/kit/layout';
 import { fitLinkedin, template } from '@/lib/kit/outreach';
 import { atsScore, groundRequirements, pickRequirements, type Requirement } from '@/lib/kit/score';
-import { editClaims, newClaims } from '@/lib/kit/truth';
+import { finalBlocks, skillsLine } from '@/lib/kit/final';
+import { descriptionFrom, isJobPage } from '@/lib/jobs/page';
+import { editClaims, lostSkills, newClaims, onlyReordered, overstates, trimTail } from '@/lib/kit/truth';
 import { readResume } from '@/lib/resume/read';
 
 const LINES = ['[name]', '[email] | [phone]', '', 'EXPERIENCE', 'AI Intern, Example Labs, 2023 - 2024', '• Built a chatbot in Python', 'for 200 users', '• Made reports', 'EDUCATION', 'B.Tech, 2024', 'SKILLS', 'Python, LLMs'];
@@ -36,6 +38,39 @@ test('an edit cannot use a requirement the model made up', () => {
 test('skills still count when the model is unavailable, and work mode is not a skill', () => {
   expect(pickRequirements(null, [], jd).map((r) => r.term)).toEqual(expect.arrayContaining(['Python', 'Docker', 'Kubernetes']));
   expect(pickRequirements([{ term: 'office', level: 'must' }], ['Java'], 'Java. Work mode: office').map((r) => r.term)).toEqual(['Java']);
+});
+test('an edit cannot drop a skill the line already names', () => {
+  expect(lostSkills('Cleaned data in Excel and Python', 'Cleaned data using Python', [])).toEqual(['Excel']);
+  expect(lostSkills('Cleaned data in Excel', 'Prepared data in Excel', ['Excel'])).toEqual([]);
+});
+test('a rewrite cannot claim more than its own line', () => {
+  expect(overstates('Built sales dashboards in Power BI', 'Developed sales dashboards in Power BI using SQL', false)).toEqual(['SQL']);
+  expect(overstates('Wrote SQL queries', 'Wrote complex SQL queries', false)).toEqual(['complex']);
+  expect(overstates('Built REST APIs with Java', 'Developed REST APIs with Java, enabling scalable services', false)).toEqual(['enabling', 'scalable']);
+  expect(overstates('Data analyst in retail', 'Data analyst in retail using SQL', true)).toEqual([]);
+  expect(overstates('Improved load time', 'Improved page load time', false)).toEqual([]);
+});
+test('invented endings are cut and reordering is not a change', () => {
+  expect(trimTail('Built dashboards in Power BI', 'Developed dashboards in Power BI, automating data refresh.')).toBe('Developed dashboards in Power BI');
+  const real = 'Migrated order events to Kafka, reducing failed orders by 18%';
+  expect(trimTail('Moved order events to Kafka and cut failed orders by 18%', real)).toBe(real);
+  expect(onlyReordered('SQL, Python, Excel', 'Python, SQL, Excel')).toBe(true);
+  expect(onlyReordered('Wrote SQL', 'Developed SQL')).toBe(false);
+});
+test('confirmed skills join the skills line, or start a section', () => {
+  const b = layoutByRules(LINES);
+  const done = finalBlocks(b, { 5: '• Prepared reports' }, ['Docker']);
+  expect(done[skillsLine(b)]).toMatchObject({ text: 'Python, LLMs, Docker', changed: true });
+  expect(done[5]).toMatchObject({ text: '• Prepared reports', changed: true });
+  expect(done[4]!.changed).toBe(false);
+  expect(finalBlocks(b.slice(0, 5), {}, ['Docker']).slice(-2).map((x) => x.text)).toEqual(['SKILLS', 'Docker']);
+});
+test('only Alumnx job pages are read, and only their job data', () => {
+  expect(isJobPage('https://alumnx.com/jobs/db5d083d')).toBe(true);
+  for (const u of ['http://alumnx.com/jobs/a', 'https://alumnx.com.evil.test/jobs/a', 'https://alumnx.com/jobs/../admin', 'https://x@alumnx.com/jobs/a', 'http://169.254.169.254/']) expect(isJobPage(u)).toBe(false);
+  const ld = (o: object) => `<script type="application/ld+json" data-x>${JSON.stringify(o)}</script>`;
+  expect(descriptionFrom(ld({ '@type': 'Organization', description: 'No' }) + ld({ '@type': 'JobPosting', description: '<p>Build &amp; ship</p><p>Python</p>' }))).toBe('Build & ship\n\nPython');
+  expect(descriptionFrom('<p>nothing</p>')).toBeNull();
 });
 test('rules group headings, entries and wrapped bullets', () => {
   const b = layoutByRules(LINES);

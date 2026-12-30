@@ -26,7 +26,7 @@ See [docs/architecture.md](docs/architecture.md) for the diagram and [docs/decis
 | Judge sentiment | Only where nobody gave feedback | Gemini 3.1 Flash-Lite, 3.5 Flash-Lite | Stays pending |
 | Update memory | Short summary of long chats | Gemini 3.1 Flash-Lite | Last messages only |
 
-An optional **Application Kit** (`FEATURE_APPLICATION_KIT=true`) gives an estimated ATS match, suggested wording, a Word download and outreach drafts.
+An optional **Application Kit** (`FEATURE_APPLICATION_KIT=true`) shows the full job next to your resume with weak lines in red, then creates an ATS-friendly version with its new estimated score, a Word download, an Apply link and outreach drafts.
 
 ## Measured results
 Measured on 29 December 2026 with real Gemini and Groq keys, on a local production build (not yet on Vercel):

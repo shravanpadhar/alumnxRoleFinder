@@ -1,51 +1,77 @@
 'use client';
 import * as Dialog from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ErrorText, ICON, Skeleton } from '@/components/ui';
 import { api } from '@/lib/client';
-import { buildDocx, fileName, type FinalBlock } from '@/lib/kit/build-docx';
+import { buildDocx, fileName } from '@/lib/kit/build-docx';
+import { finalBlocks } from '@/lib/kit/final';
 import { atsScore } from '@/lib/kit/score';
-import type { KitReview } from '@/lib/kit/types';
+import type { Block, KitReview } from '@/lib/kit/types';
 import type { PrivateResume, RankedJob } from '@/lib/types';
+import { NewResume } from './NewResume';
 import { OutreachDrafts } from './OutreachDrafts';
-import { ResumeReview, type Decision } from './ResumeReview';
 import { ScoreBreakdown } from './ScoreBreakdown';
+import { WeakReview } from './WeakReview';
 
 interface Props { job: RankedJob | null; resume: PrivateResume | null; conversationId: string; onClose: () => void; onUpload: () => void }
-const STEPS = ['Review', 'Download', 'Reach out'] as const;
-const SHORT = 600;
+type View = 'weak' | 'new' | 'outreach';
+
+/** Opening the same job again reuses its review, which saves tokens and the daily limit. Kept in memory only. */
+const seen = new WeakMap<PrivateResume, Map<string, KitReview>>();
 
 export function KitSheet({ job, resume, conversationId, onClose, onUpload }: Props) {
-  const [step, setStep] = useState(0);
+  const cached = (resume && job && seen.get(resume)?.get(job.url)) || null;
+  const [view, setView] = useState<View>('weak');
   const [title, setTitle] = useState(job?.title ?? '');
   const [jd, setJd] = useState('');
   const [pasting, setPasting] = useState(!job);
-  const [review, setReview] = useState<KitReview | null>(null);
-  const [decisions, setDecisions] = useState<Record<number, Decision>>({});
+  const [review, setReview] = useState<KitReview | null>(cached);
+  const [changes, setChanges] = useState<Record<number, string>>({});
+  const [skills, setSkills] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [checked, setChecked] = useState(false);
   const [saved, setSaved] = useState('');
+  const started = useRef(false);
+  const created = useRef(false);
 
   const request = { conversationId, jobUrl: job?.url ?? null, jobTitle: title, jdText: jd.trim() || null, lines: resume?.lines ?? [] };
   const run = async () => {
     setBusy(true);
     setError('');
     try {
-      setReview(await api<KitReview>('/api/kit/review', { method: 'POST', body: request }));
-      setDecisions({});
+      const r = await api<KitReview>('/api/kit/review', { method: 'POST', body: request });
+      if (resume && job && r.reviewed) seen.set(resume, (seen.get(resume) ?? new Map<string, KitReview>()).set(job.url, r));
+      setReview(r);
+      setChanges({});
+      created.current = false;
+      setSkills([]);
+      setChecked(false);
       setPasting(false);
-      setStep(0);
+      setView('weak');
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   };
-
-  const textOf = (i: number) => (decisions[i]?.status === 'accepted' ? decisions[i].text : review!.blocks[i]!.text);
-  const score = review && atsScore({
-    resume: review.blocks.map((_, i) => textOf(i)).join('\n'), jd: '', jobTitle: review.job.title, requirements: review.requirements,
-    yearsExperience: review.yearsExperience, requiredYears: review.requiredYears,
+  useEffect(() => {
+    if (started.current || !job || !resume || cached) return;
+    started.current = true;
+    void run();
   });
-  const changed = Object.values(decisions).filter((d) => d.status === 'accepted').length;
+
+  const create = () => {
+    // Coming back from the review keeps the user's own edits.
+    if (!created.current) setChanges(Object.fromEntries(review!.edits.map((e) => [e.block, e.after])));
+    created.current = true;
+    setView('new');
+  };
+  // Any later change needs a fresh check before downloading.
+  const touched = () => { setChecked(false); setSaved(''); };
+
+  const count = Object.keys(changes).length + (skills.length ? 1 : 0);
+  const score = review && atsScore({
+    resume: finalBlocks(review.blocks, changes, skills).map((b) => b.text).join('\n'), jd: '', jobTitle: review.job.title,
+    requirements: review.requirements, yearsExperience: review.yearsExperience, requiredYears: review.requiredYears,
+  });
 
   const download = async (marked: boolean) => {
     if (!review || !resume) return;
@@ -53,15 +79,11 @@ export function KitSheet({ job, resume, conversationId, onClose, onUpload }: Pro
     setError('');
     try {
       const originals = new Map(resume.removed.map((r) => [r.line, r.original]));
-      const blocks: FinalBlock[] = review.blocks.map((b, i) => {
-        const accepted = decisions[i]?.status === 'accepted';
-        // Contact lines go back in here, on this device only.
-        const own = Array.from({ length: b.to - b.from + 1 }, (_, k) => (originals.get(b.from + k) ?? resume.lines[b.from + k] ?? '').trim()).filter(Boolean).join(' ');
-        return { ...b, text: accepted ? textOf(i) : own, changed: accepted };
-      });
+      // Contact lines go back in here, on this device only.
+      const own = (b: Block) => Array.from({ length: b.to - b.from + 1 }, (_, k) => (originals.get(b.from + k) ?? resume.lines[b.from + k] ?? '').trim()).filter(Boolean).join(' ');
       const name = fileName(review.job.company, marked);
       const link = document.createElement('a');
-      link.href = URL.createObjectURL(await buildDocx(blocks, marked));
+      link.href = URL.createObjectURL(await buildDocx(finalBlocks(review.blocks, changes, skills, own), marked));
       link.download = name;
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
@@ -70,6 +92,7 @@ export function KitSheet({ job, resume, conversationId, onClose, onUpload }: Pro
   };
 
   const heading = review ? `${review.job.title}${review.job.company ? ` at ${review.job.company}` : ''}` : job ? `${job.title} at ${job.company}` : 'Match a job description';
+  const apply = review?.job.url && <a className="btn btn-primary" href={review.job.url} target="_blank" rel="noopener noreferrer" aria-label={`Apply for ${heading} on Alumnx, opens in a new tab`}>Apply</a>;
   return (
     <Dialog.Root open onOpenChange={(open) => { if (!open) onClose(); }}>
       <Dialog.Portal>
@@ -90,13 +113,11 @@ export function KitSheet({ job, resume, conversationId, onClose, onUpload }: Pro
           ) : !review || pasting ? (
             <div className="panel-body p-5">
               <div className="max-w-2xl">
-                {job && <p>Get an estimated ATS match and suggested wording for this job.</p>}
                 {!job && <label className="mt-1 block"><span className="small font-semibold">Job title</span><input className="field mt-1" value={title} maxLength={150} onChange={(e) => setTitle(e.target.value)} /></label>}
                 <label className="mt-4 block">
                   <span className="small font-semibold">{job ? 'Full job description (optional)' : 'Job description'}</span>
                   <textarea className="field mt-1" rows={8} value={jd} maxLength={12000} onChange={(e) => setJd(e.target.value)} />
                 </label>
-                {job && job.description.length < SHORT && <p className="small muted mt-2">The portal gave a short summary of this job. Paste the full description for a better result.</p>}
                 {error && <div className="mt-3"><ErrorText>{error}</ErrorText></div>}
                 <div className="mt-4 flex flex-wrap gap-2">
                   <button type="button" className="btn btn-primary" disabled={!job && (!title.trim() || jd.trim().length < 80)} onClick={() => void run()}>Check my resume</button>
@@ -106,43 +127,46 @@ export function KitSheet({ job, resume, conversationId, onClose, onUpload }: Pro
             </div>
           ) : (
             <>
-              <div className="border-b border-line px-5 pt-2">
-                <ScoreBreakdown before={review.score} after={score!} changed={changed} />
-                <nav className="steps mt-1" aria-label="Steps">
-                  {STEPS.map((s, i) => <button key={s} type="button" aria-current={i === step ? 'step' : undefined} onClick={() => setStep(i)}>{i + 1}. {s}</button>)}
-                </nav>
-              </div>
-              {step === 0 && (
+              <div className="border-b border-line px-5 pt-2"><ScoreBreakdown before={review.score} after={score!} created={view !== 'weak'} changed={count} /></div>
+              {view === 'weak' && (
                 <>
-                  {review.shortDescription && (
-                    <p className="notice">This score uses a short job summary. Paste the full description for a better result. <button type="button" className="link" onClick={() => setPasting(true)}>Paste it</button></p>
-                  )}
-                  <ResumeReview review={review} decisions={decisions} onDecide={(i, d) => setDecisions((all) => ({ ...all, [i]: d }))} />
+                  {review.shortDescription && <p className="notice">We could only get a short summary of this job. <a className="link" href={review.job.url ?? undefined} target="_blank" rel="noopener noreferrer">Open the job page</a>, copy the description, then <button type="button" className="link" onClick={() => setPasting(true)}>paste it here</button></p>}
+                  <WeakReview review={review} />
                   <div className="kit-foot">
-                    <p className="small min-w-0 flex-1">{!review.requirements.length ? 'This job lists no skills to compare. Paste the full description for a useful score.' : score!.missing.length ? <>Missing from your resume: <strong>{score!.missing.join(', ')}</strong>. Add these only if you know them.</> : 'Your resume names every skill we found in this job.'}</p>
-                    <button type="button" className="btn btn-primary" onClick={() => setStep(1)}>Continue</button>
+                    <p className="small min-w-0 flex-1">We reword your weak lines for this job. We never add a skill you don&apos;t have.</p>
+                    <button type="button" className="btn btn-primary" onClick={create}>Create ATS-friendly resume</button>
                   </div>
                 </>
               )}
-              {step === 1 && (
-                <div className="panel-body p-5">
-                  <div className="max-w-2xl">
-                    <p>Your resume is built on this device as a one-column Word file. Your contact details go back in here, and are not sent to us.</p>
-                    <label className="mt-5 flex items-start gap-3">
-                      <input type="checkbox" className="mt-1 size-5 shrink-0" checked={checked} onChange={(e) => setChecked(e.target.checked)} />
-                      <span>I have checked that every line is true</span>
-                    </label>
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      <button type="button" className="btn btn-primary" disabled={!checked} onClick={() => void download(false)}>Download resume</button>
-                      <button type="button" className="btn" disabled={!checked || !changed} onClick={() => void download(true)}>Download marked copy</button>
+              {view === 'new' && (
+                <>
+                  <NewResume review={review} changes={changes} skills={skills}
+                    onChange={(i, text) => { touched(); setChanges((all) => { const next = { ...all }; if (text === null) delete next[i]; else next[i] = text; return next; }); }}
+                    onSkill={(s) => { touched(); setSkills((all) => (all.includes(s) ? all.filter((x) => x !== s) : [...all, s])); }} />
+                  <div className="kit-foot">
+                    <div className="min-w-0">
+                      <label className="flex min-h-11 items-center gap-3"><input type="checkbox" className="size-5 shrink-0" checked={checked} onChange={(e) => setChecked(e.target.checked)} /><span>I have checked that every line is true</span></label>
+                      <p className="small" role="status">{saved}</p>
+                      {error && <ErrorText>{error}</ErrorText>}
+                      <p className="small">
+                        <button type="button" className="link mr-4" onClick={() => setView('weak')}>Back</button>
+                        <button type="button" className="link mr-4" disabled={!checked || !count} onClick={() => void download(true)}>Download with changes marked</button>
+                        <button type="button" className="link" onClick={() => setView('outreach')}>Draft a message to the recruiter</button>
+                      </p>
                     </div>
-                    {!changed && <p className="small muted mt-2">The marked copy is available after you accept a change.</p>}
-                    <p className="small mt-3" role="status">{saved}</p>
-                    {error && <ErrorText>{error}</ErrorText>}
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" className={`btn ${apply ? '' : 'btn-primary'}`} disabled={!checked} onClick={() => void download(false)}>Download resume</button>
+                      {apply}
+                    </div>
                   </div>
+                </>
+              )}
+              {view === 'outreach' && (
+                <div className="panel-body p-5">
+                  <button type="button" className="link mb-3" onClick={() => setView('new')}>Back to your resume</button>
+                  <OutreachDrafts request={request} job={review.job} />
                 </div>
               )}
-              {step === 2 && <div className="panel-body p-5"><OutreachDrafts request={request} job={review.job} /></div>}
             </>
           )}
         </Dialog.Content>

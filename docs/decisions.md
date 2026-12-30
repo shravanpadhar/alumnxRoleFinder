@@ -36,6 +36,12 @@ Recorded on 29 December 2026 with `npm run mcp:inspect`. Samples are in `tests/f
 - `search_jobs_by_resume`: `resumeText` (string, required), `topN` (number, default 10)
 - Replies are plain text: a numbered bold title, one line of `Label: value` parts split by "|", then `Apply: <link>`. Only the resume search includes the company and skills.
 
+## Application Kit flow
+- The review opens straight from the job: full description, resume, weak lines in red. One button applies every suggestion, and each can be edited or undone. The download still needs "I have checked that every line is true".
+- Skills the job asks for are never added by the AI. The user can tick the ones they really have.
+- The portal search returns a one-line summary, so the full description is read from the public job page on alumnx.com (its `JobPosting` data). No other address is allowed.
+- Lines are grouped by rules when the layout is clear, so a review normally needs one AI call instead of two. Creating the new resume and its score needs none.
+
 ## Open questions for the organisers
 - The Knowledge Base and the Participant Guide give different hunt dates. The assistant uses the Knowledge Base and adds "Please confirm dates on the hunt page."
 - May the Knowledge Base text be in a public repository?

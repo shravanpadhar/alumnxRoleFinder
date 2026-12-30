@@ -43,6 +43,11 @@ export function layoutByRules(lines: string[]): Block[] {
   return blocks;
 }
 
+/** True when the rules clearly understood the resume, so no AI call is needed to group its lines. */
+export const clearLayout = (blocks: Block[]) =>
+  blocks.filter((b) => b.role === 'heading').length >= 2 && blocks.some((b) => b.role === 'bullet')
+  && !blocks.some((b, i) => b.role === 'text' && blocks[i - 1]?.role === 'bullet' && blocks[i - 1]!.to === b.from - 1);
+
 /** Only bullets and plain text without contact markers can be rewritten. */
 export const editable = (b: Block | undefined): b is Block =>
   b !== undefined && (b.role === 'bullet' || b.role === 'text') && !/\[(?:email|phone|link|name|removed|id number)\]/.test(b.text);

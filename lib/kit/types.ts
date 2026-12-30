@@ -7,6 +7,7 @@ export interface Edit { block: number; after: string; reason: string }
 export interface KitJob { title: string; company: string; url: string | null }
 export interface KitReview {
   job: KitJob;
+  jdText: string;
   blocks: Block[];
   requirements: Requirement[];
   yearsExperience: number | null;

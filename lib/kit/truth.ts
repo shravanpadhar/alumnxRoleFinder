@@ -15,6 +15,38 @@ export function newClaims(text: string, resume: string, requirements: Requiremen
   return out;
 }
 
+const BOAST = /\b(?:complex|advanced|scalable|robust|high[-\u2010\u2011 ][a-z]+|large[-\u2010\u2011 ]scale|enterprise|mission[-\u2010\u2011 ]critical|cutting[-\u2010\u2011 ]edge|seamless|reliab\w+|efficien\w+|significant(?:ly)?|successfully|expert(?:ise)?|proficien(?:t|cy)|extensive|proven|optimi[sz]\w+|improv\w+|enhanc\w+|increas\w+|automat\w+|driv(?:e|es|ing)|ensur\w+|enabl\w+|demonstrat\w+|leverag\w+)\b/gi;
+
+/**
+ * One click applies every edit, so a rewrite may not claim more than its own line:
+ * no praise or effect it doesn't state, and no skill moved in from another part of the resume.
+ */
+export function overstates(before: string, after: string, isSummary: boolean): string[] {
+  const own = before.toLowerCase();
+  const boasts = (after.toLowerCase().match(BOAST) ?? []).filter((w) => !own.includes(w));
+  const moved = isSummary ? [] : findSkills(after).filter((s) => !hasTerm(before, s));
+  return [...boasts, ...moved];
+}
+
+/** Cuts an added ending such as ", automating data refresh" unless its words come from the original line. */
+export function trimTail(before: string, after: string): string {
+  const m = after.match(/^(.+?),\s+(?:thereby\s+|while\s+)?[a-z]+ing\b([^,]*)$/i);
+  if (!m) return after;
+  const own = before.toLowerCase();
+  const words = m[2]!.toLowerCase().match(/[a-z]{4,}|\d+/g) ?? [];
+  return words.length > 0 && words.every((w) => own.includes(w)) ? after : m[1]!;
+}
+
+/** True when the rewrite only moves the same words around. */
+export const onlyReordered = (before: string, after: string) => {
+  const key = (s: string) => (s.toLowerCase().match(/[a-z0-9+#.]*[a-z0-9+#]/g) ?? []).sort().join(' ');
+  return key(before) === key(after);
+};
+
+/** Skills the line names now but the rewrite leaves out. */
+export const lostSkills = (before: string, after: string, terms: string[]) =>
+  [...terms, ...findSkills(before)].filter((t) => hasTerm(before, t) && !hasTerm(after, t));
+
 /**
  * Resume edits get a stricter check. It uses every requirement the model named, even ones that are
  * not in the job, and looks at their single words too, so "distributed processing" can't slip past "Distributed Systems".

@@ -2,6 +2,7 @@ import 'server-only';
 import { z } from 'zod';
 import { findShownJob, getMemory, ownsConversation } from '../db/conversations';
 import { errors } from '../errors';
+import { fullDescription } from '../jobs/page';
 import { requiredYears } from '../jobs/rank';
 import { redactResume, redactText } from '../redact';
 
@@ -19,7 +20,9 @@ export async function loadKit(userId: string | null, body: z.infer<typeof KitBod
   if (!userId || !(await ownsConversation(userId, body.conversationId))) throw errors.notFound();
   const shown = body.jobUrl ? await findShownJob(userId, body.conversationId, body.jobUrl) : null;
   if (body.jobUrl && !shown) throw errors.notFound();
-  const jd = redactText(body.jdText || [shown?.description, shown?.tags.length ? `Skills: ${shown.tags.join(', ')}` : ''].filter(Boolean).join('\n'));
+  const page = shown && !body.jdText ? await fullDescription(shown.url) : null;
+  const jdText = body.jdText || [shown?.description, page, shown?.tags.length ? `Skills: ${shown.tags.join(', ')}` : ''].filter(Boolean).join('\n\n');
+  const jd = redactText(jdText);
   if (!jd) throw errors.badRequest('Paste the job description first.');
   const lines = body.lines.map((l) => redactText(l).replace(/[\r\n]+/g, ' '));
   const checked = redactResume(lines.join('\n'));
@@ -29,10 +32,12 @@ export async function loadKit(userId: string | null, body: z.infer<typeof KitBod
     job: { title: body.jobTitle || shown?.title || 'this role', company: shown?.company ?? '', url: shown?.url ?? null },
     tags: shown?.tags ?? [],
     jd,
+    /** For display only. AI calls use the redacted `jd`. */
+    jdText,
     lines: safe.length === lines.length ? safe : lines,
     yearsExperience: profile?.yearsExperience ?? null,
     requiredYears: requiredYears(jd),
-    shortDescription: !body.jdText && jd.length < 600,
+    shortDescription: !body.jdText && !page && jd.length < 600,
   };
 }
 export type KitInput = Awaited<ReturnType<typeof loadKit>>;

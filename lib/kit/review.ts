@@ -4,19 +4,20 @@ import { ATS_REVIEW_SYSTEM, LAYOUT_SYSTEM, esc } from '../ai/prompts';
 import { AtsReviewSchema, LayoutSchema } from '../ai/schemas';
 import { q } from '../db/client';
 import { budget, type KitInput } from './job';
-import { applyLayout, editable, layoutByRules } from './layout';
+import { applyLayout, clearLayout, editable, layoutByRules } from './layout';
 import { atsScore, pickRequirements } from './score';
-import { editClaims } from './truth';
+import { editClaims, lostSkills, onlyReordered, overstates, trimTail } from './truth';
 import type { KitReview } from './types';
 
 export async function reviewResume(k: KitInput, conversationId: string): Promise<KitReview> {
   const ids = { conversationId, turnId: null };
   const resume = k.lines.join('\n');
-  const layout = await callAI({
+  const byRules = layoutByRules(k.lines);
+  const layout = clearLayout(byRules) ? null : await callAI({
     stage: 'resume_layout', system: LAYOUT_SYSTEM, schema: LayoutSchema, ...ids,
     user: `<resume>\n${esc(k.lines.map((l, i) => `${i}: ${l}`).join('\n').slice(0, 15_000))}\n</resume>`,
   });
-  const blocks = (layout && applyLayout(k.lines, layout.blocks)) ?? layoutByRules(k.lines);
+  const blocks = (layout && applyLayout(k.lines, layout.blocks)) ?? byRules;
 
   const text = budget(blocks.map((b, i) => `${i} (${b.role}): ${b.text}`).join('\n'), k.jd);
   const ai = await callAI({
@@ -27,20 +28,20 @@ export async function reviewResume(k: KitInput, conversationId: string): Promise
   const named = [...(ai?.requirements ?? []).map((r) => r.term), ...k.tags];
 
   const seen = new Set<number>();
-  const edits = (ai?.edits ?? []).filter((e) => {
+  const edits = (ai?.edits ?? []).map((e) => ({ ...e, after: trimTail(blocks[e.block]?.text ?? '', e.after.trim().replace(/\s+/g, ' ')) })).filter((e) => {
     const b = blocks[e.block];
-    const after = e.after.trim();
-    if (!editable(b) || seen.has(e.block) || !after || after === b.text || after.length > 600) return false;
-    if (editClaims(after, resume, named).length) return false;
+    const { after } = e;
+    if (!editable(b) || seen.has(e.block) || !after || onlyReordered(b.text, after) || after.length > 600) return false;
+    if (editClaims(after, resume, named).length || overstates(b.text, after, b.role === 'text').length || lostSkills(b.text, after, named).length) return false;
     seen.add(e.block);
     return true;
-  }).slice(0, 10).map((e) => ({ block: e.block, after: e.after.trim().replace(/\s+/g, ' '), reason: e.reason.trim().slice(0, 160) }));
+  }).slice(0, 10).map((e) => ({ block: e.block, after: e.after, reason: e.reason.trim().slice(0, 160) }));
 
   // Scored on the blocks, exactly as the browser does after each change.
   const score = atsScore({ resume: blocks.map((b) => b.text).join('\n'), jd: k.jd, jobTitle: k.job.title, requirements, yearsExperience: k.yearsExperience, requiredYears: k.requiredYears });
   if (k.job.url) await saveScore(conversationId, k.job.url, score);
   return {
-    job: k.job, blocks, requirements, yearsExperience: k.yearsExperience, requiredYears: k.requiredYears,
+    job: k.job, jdText: k.jdText, blocks, requirements, yearsExperience: k.yearsExperience, requiredYears: k.requiredYears,
     score, edits, reviewed: ai !== null, shortDescription: k.shortDescription,
   };
 }
