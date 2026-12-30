@@ -1,6 +1,6 @@
 import type { Block, BlockRole } from './types';
 
-const HEADING = /^(?:(?:professional |career )?(?:summary|profile|objective)|(?:work |professional )?experience|employment(?: history)?|internships?|(?:academic |personal |key )?projects|education|(?:technical |core |key )?skills|certifications?|achievements|awards|publications|languages|interests|volunteering|courses)\s*:?$/i;
+const HEADING = /^(?:(?:professional |career )?(?:summary|profile|objective)|(?:work |professional )?experience|employment(?: history)?|internships?|(?:academic |personal |key )?projects|education|(?:technical |core |key )?skills|certifications?|achievements|awards|publications|languages|interests|volunteering|courses)(?: (?:and|&) [a-z]+)?\s*(?::|\|.*)?$/i;
 const BULLET = /^[•●▪◦‣*–-]\s*/;
 export const stripBullet = (s: string) => s.replace(BULLET, '');
 
@@ -16,7 +16,14 @@ export function applyLayout(lines: string[], ranges: { role: BlockRole; fromLine
     next = r.toLine + 1;
   }
   if (lines.some((l, i) => l.trim() && !covered.has(i))) return null;
-  return ranges.map((r) => ({ role: r.role, from: r.fromLine, to: r.toLine, text: text(lines, r.fromLine, r.toLine) })).filter((b) => b.text);
+  // The model sometimes puts several bullets in one range. Each bullet is its own block.
+  const split = ranges.flatMap((r) => {
+    if (r.role !== 'bullet' && r.role !== 'text') return [r];
+    const starts = [r.fromLine];
+    for (let i = r.fromLine + 1; i <= r.toLine; i++) if (BULLET.test(lines[i]!.trim())) starts.push(i);
+    return starts.map((from, n) => ({ role: n ? 'bullet' as const : r.role, fromLine: from, toLine: (starts[n + 1] ?? r.toLine + 1) - 1 }));
+  });
+  return split.map((r) => ({ role: r.role, from: r.fromLine, to: r.toLine, text: text(lines, r.fromLine, r.toLine) })).filter((b) => b.text);
 }
 
 /** Heading and bullet rules, used when no model is available. */

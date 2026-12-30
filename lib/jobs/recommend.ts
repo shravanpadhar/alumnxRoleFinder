@@ -7,7 +7,8 @@ import { q } from '../db/client';
 import type { Job, Profile, RankedJob } from '../types';
 import { callJobs } from './mcp';
 import { normalizeJobs } from './normalize';
-import { REMOTE, canon, hasTerm, inPlace, mergeJobs, rankJobs } from './rank';
+import { REMOTE, canon, hasTerm, inPlace, mergeJobs, namedTags, rankJobs } from './rank';
+import { uniqueSkills } from '../resume/skills';
 
 export async function searchKeyword(keyword: string, location: string | null): Promise<Job[]> {
   const key = createHash('sha256').update(`${keyword.toLowerCase()}|${location?.toLowerCase() ?? ''}`).digest('hex');
@@ -90,8 +91,9 @@ export async function recommendForProfile(
     ...keywords.map((k) => searchKeyword(k, null)),
   ]);
   onRank();
-  const ranked = rankJobs(found, profile);
-  const reviewed = await review(ranked, profile, ids);
+  const full = resumeText ? { ...profile, skills: uniqueSkills([...profile.skills, ...namedTags(found, resumeText)]) } : profile;
+  const ranked = rankJobs(found, full);
+  const reviewed = await review(ranked, full, ids);
   if (ranked.length && !reviewed.length) console.warn(JSON.stringify({ where: 'jobs', code: 'REVIEW_REJECTED_ALL', count: ranked.length }));
   return trim(chooseReviewed(ranked, reviewed));
 }

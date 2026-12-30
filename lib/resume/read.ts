@@ -72,6 +72,17 @@ export async function readResume(b: Buffer): Promise<{ kind: FileKind; text: str
   return { kind, text: tidy(text) };
 }
 
+const HEADING_WORDS = /professional|certifications?|achievements?|publications?|volunteering|coursework|leadership|internships?|experience|employment|activities|education|languages|objective|technical|portfolio|interests|academic|projects?|personal|relevant|summary|history|profile|details|contact|career|skills|awards|links|work|core|key|and|&/gi;
+
+/** Some PDFs space out headings: "S K I L L S". Joins the letters again, so headings are found and links can be redacted. */
+export function unspace(line: string): string {
+  const parts = line.split(' ').filter(Boolean);
+  if (parts.length < 5 || parts.filter((p) => p.length === 1).length < parts.length * 0.8) return line;
+  return line.trim().split(/ {2,}/).map((group) =>
+    group.replace(/ /g, '').split('|').map((p) => (p.replace(HEADING_WORDS, '') ? p : (p.match(HEADING_WORDS) ?? [p]).join(' '))).join(' | '),
+  ).join(' ');
+}
+
 export const tidy = (s: string) =>
   s.replace(/\r\n?/g, '\n').replace(/[\u00a0\u200b\t]/g, ' ').replace(/[\u0000-\u0008\u000b-\u001f]/g, '')
-    .split('\n').map((l) => l.replace(/ {2,}/g, ' ').trim()).join('\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, MAX_CHARS);
+    .split('\n').map((l) => unspace(l).replace(/ {2,}/g, ' ').trim()).join('\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, MAX_CHARS);

@@ -55,6 +55,12 @@ export const onlyReordered = (before: string, after: string) => {
 export const lostSkills = (before: string, after: string, terms: string[]) =>
   [...terms, ...findSkills(before)].filter((t) => hasTerm(before, t) && !hasTerm(after, t));
 
+/** Numbers the line has now but the rewrite leaves out. They are often the strongest part of a bullet. */
+export const lostNumbers = (before: string, after: string) => {
+  const kept = new Set(numbers(after));
+  return numbers(before).filter((n) => !kept.has(n));
+};
+
 /**
  * Resume edits get a stricter check. It uses every requirement the model named, even ones that are
  * not in the job, and looks at their single words too, so "distributed processing" can't slip past "Distributed Systems".

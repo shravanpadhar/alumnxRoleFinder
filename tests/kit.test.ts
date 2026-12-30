@@ -5,7 +5,7 @@ import { fitLinkedin, template } from '@/lib/kit/outreach';
 import { atsScore, groundRequirements, pickRequirements, type Requirement } from '@/lib/kit/score';
 import { finalBlocks, skillsLine } from '@/lib/kit/final';
 import { descriptionFrom, isJobPage } from '@/lib/jobs/page';
-import { editClaims, lostSkills, newClaims, newRole, onlyReordered, overstates, trimTail } from '@/lib/kit/truth';
+import { editClaims, lostNumbers, lostSkills, newClaims, newRole, onlyReordered, overstates, trimTail } from '@/lib/kit/truth';
 import { readResume } from '@/lib/resume/read';
 
 const LINES = ['[name]', '[email] | [phone]', '', 'EXPERIENCE', 'AI Intern, Example Labs, 2023 - 2024', '• Built a chatbot in Python', 'for 200 users', '• Made reports', 'EDUCATION', 'B.Tech, 2024', 'SKILLS', 'Python, LLMs'];
@@ -42,6 +42,8 @@ test('skills still count when the model is unavailable, and work mode is not a s
 test('an edit cannot drop a skill the line already names', () => {
   expect(lostSkills('Cleaned data in Excel and Python', 'Cleaned data using Python', [])).toEqual(['Excel']);
   expect(lostSkills('Cleaned data in Excel', 'Prepared data in Excel', ['Excel'])).toEqual([]);
+  expect(lostNumbers('Built 2 flows for 50,000+ records', 'Created flows for 50,000+ records')).toHaveLength(1);
+  expect(lostNumbers('Built 2 flows', 'Created 2 flows')).toEqual([]);
 });
 test('a rewrite cannot claim more than its own line', () => {
   expect(overstates('Built sales dashboards in Power BI', 'Developed sales dashboards in Power BI using SQL', false)).toEqual(['SQL']);
@@ -85,7 +87,9 @@ test('rules group headings, entries and wrapped bullets', () => {
 });
 test('an AI layout must cover every line once', () => {
   const ok = [{ role: 'name' as const, fromLine: 0, toLine: 1 }, { role: 'text' as const, fromLine: 3, toLine: 11 }];
-  expect(applyLayout(LINES, ok)).toHaveLength(2);
+  expect(applyLayout(LINES, ok)).toHaveLength(4);
+  expect(applyLayout(['• Built a bot', 'in Python', '• Wrote SQL'], [{ role: 'text', fromLine: 0, toLine: 2 }])?.map((x) => x.text)).toEqual(['• Built a bot in Python', '• Wrote SQL']);
+  expect(layoutByRules(['ACHIEVEMENTS AND LEADERSHIP', 'PROJECTS | [link]']).map((x) => x.role)).toEqual(['heading', 'heading']);
   expect(applyLayout(LINES, ok.slice(1))).toBeNull();
   expect(applyLayout(LINES, [ok[1]!, ok[0]!])).toBeNull();
   expect(applyLayout(LINES, [{ ...ok[0]!, toLine: 5 }, ok[1]!])).toBeNull();

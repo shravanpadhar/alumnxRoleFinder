@@ -15,7 +15,8 @@ export async function extractProfile(text: string, ids: { conversationId: string
   const years = ai.yearsExperience;
   return {
     headline: redactText(ai.headline).slice(0, 120),
-    skills: clip(ai.skills, 25),
+    // The model can miss a skill that is only named inside a bullet point.
+    skills: clip([...ai.skills.slice(0, 25), ...findSkills(text)], 40),
     targetTitles: clip(ai.targetTitles, 4),
     yearsExperience: years !== null && years >= 0 && years <= 60 ? Math.round(years * 10) / 10 : null,
     qualifications: ai.qualifications.map((s) => redactText(s).slice(0, 120)).slice(0, 8),

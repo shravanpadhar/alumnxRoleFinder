@@ -26,7 +26,7 @@ function nameLine(lines: string[]): string | undefined {
     .filter(Boolean)
     .slice(0, 2)
     .map((l) => (/\[(?:email|phone|link)\]/.test(l) ? l.split(/[|•·,[]/)[0]! : l).replace(/^(?:full )?name\s*[:-]\s*/i, '').trim())
-    .find((l) => !HEADING.test(l) && !ROLE.test(l) && /^[\p{L}.'-]+(?:\s+[\p{L}.'-]+){1,3}$/u.test(l));
+    .find((l) => !HEADING.test(l) && !ROLE.test(l) && /^(?:[\p{L}.'-]+(?:\s+[\p{L}.'-]+){1,3}|\p{Lu}{8,})$/u.test(l));
 }
 
 const replaceName = (text: string, name: string) =>

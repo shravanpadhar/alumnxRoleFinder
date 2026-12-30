@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { choose, chooseReviewed, reasonIsGrounded } from '@/lib/jobs/recommend';
-import { inPlace, mergeJobs, rankJobs, requiredYears } from '@/lib/jobs/rank';
+import { inPlace, mergeJobs, namedTags, rankJobs, requiredYears } from '@/lib/jobs/rank';
 import type { Job, Profile } from '@/lib/types';
 
 const job = (o: Partial<Job>): Job => ({
@@ -85,4 +85,10 @@ test('an AI reason is used only when it is grounded', () => {
   expect(reasonIsGrounded('You know Python and Docker well.', r)).toBe(false);
   expect(reasonIsGrounded('Python fits. See https://x.example', r)).toBe(false);
   expect(reasonIsGrounded('You are perfect for it.', r)).toBe(false);
+});
+test('a skill the resume names is never a gap, even if the profile missed it', () => {
+  const jobs = [job({ tags: ['SQL', 'LangChain', 'Docker', 'Go', 'AI'] })];
+  const extra = namedTags(jobs, 'Engineers SQL pipelines. LangGraph (LangChain ecosystem). Ready to go. AI intern.');
+  expect(extra).toEqual(['SQL', 'LangChain']);
+  expect(rankJobs(jobs, { ...fresher, skills: ['Python', ...extra] })[0]!.missing).toEqual(['Docker', 'Go']);
 });

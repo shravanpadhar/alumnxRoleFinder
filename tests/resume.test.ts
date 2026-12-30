@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest';
 import { deflateRawSync } from 'node:zlib';
 import { profileByRules } from '@/lib/resume/extract';
-import { assertZipSize, detect, readResume } from '@/lib/resume/read';
+import { assertZipSize, detect, readResume, tidy } from '@/lib/resume/read';
+import { redactResume } from '@/lib/redact';
 
 /** Smallest valid one-entry zip. `claimed` lets a test lie about the size. */
 export function zip(name: string, data: Buffer, claimed = data.length): Buffer {
@@ -36,4 +37,12 @@ test('rules find a profile without AI', () => {
   const p = profileByRules('Data Analyst\n2 years of experience\nSQL, Python, Power BI\nB.Sc Statistics\nPune, India');
   expect(p).toMatchObject({ targetTitles: ['Data Analyst'], yearsExperience: 2, country: 'India' });
   expect(p.skills).toEqual(expect.arrayContaining(['Python', 'SQL', 'Power BI']));
+});
+test('spaced-out headings are joined, and links inside them are redacted', () => {
+  expect(tidy('P R O F E S S I O N A L S U M M A R Y')).toBe('PROFESSIONAL SUMMARY');
+  expect(tidy('A C H I E V E M E N T S A N D L E A D E R S H I P')).toBe('ACHIEVEMENTS AND LEADERSHIP');
+  const line = redactResume(tidy('Asha Rao\nP R O J E C T S | P o r t f o l i o : g i t h u b . c o m / a s h a r a o'));
+  expect(line).toContain('PROJECTS | Portfolio:[link]');
+  expect(tidy('Built a RAG app in C and R')).toBe('Built a RAG app in C and R');
+  expect(redactResume(tidy('A S H A R A O V E R M A\nData Analyst'))).toMatch(/^\[name\]/);
 });

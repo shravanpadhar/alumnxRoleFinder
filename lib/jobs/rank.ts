@@ -35,6 +35,13 @@ export const hasTerm = (text: string, term: string) => {
   return [term.toLowerCase().trim(), ...formsOf(t)].some((f) => mentions(text, f));
 };
 
+/** Too broad to be a skill or a gap. */
+const BROAD = new Set(['ai', 'ai/ml', 'artificial intelligence', 'it', 'software', 'tech', 'technology']);
+
+/** Job tags that the resume names but the profile left out, so they are never shown as gaps. */
+export const namedTags = (jobs: Job[], resume: string) =>
+  jobs.flatMap((j) => j.tags).filter((t) => !TAG_ONLY.has(t.toLowerCase().trim()) && !BROAD.has(canon(t)) && hasTerm(resume, t));
+
 function hasSkill(job: Job, skill: string): boolean {
   if (job.tags.some((t) => canon(t) === skill)) return true;
   const text = `${job.title}\n${job.description}`;
@@ -77,7 +84,7 @@ export function rankJobs(jobs: Job[], profile: Profile, now = new Date()): Ranke
   const ranked = jobs.map((job): RankedJob => {
     const text = `${job.title}\n${job.location ?? ''}\n${job.description}`;
     const matched = skills.filter((s) => hasSkill(job, s)).map((s) => wording.get(s)!);
-    const missing = [...new Map(job.tags.map((t) => [canon(t), t])).entries()].filter(([t]) => !skills.includes(t)).map(([, t]) => t).slice(0, 4);
+    const missing = [...new Map(job.tags.map((t) => [canon(t), t])).entries()].filter(([t]) => !skills.includes(t) && !BROAD.has(t)).map(([, t]) => t).slice(0, 4);
     const notes: string[] = [];
     const parts: [weight: number, value: number][] = [];
 
