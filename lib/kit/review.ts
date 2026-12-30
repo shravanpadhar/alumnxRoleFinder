@@ -5,8 +5,8 @@ import { AtsReviewSchema, LayoutSchema } from '../ai/schemas';
 import { q } from '../db/client';
 import { budget, type KitInput } from './job';
 import { applyLayout, editable, layoutByRules } from './layout';
-import { atsScore, groundRequirements, type Requirement } from './score';
-import { newClaims } from './truth';
+import { atsScore, pickRequirements } from './score';
+import { editClaims } from './truth';
 import type { KitReview } from './types';
 
 export async function reviewResume(k: KitInput, conversationId: string): Promise<KitReview> {
@@ -23,15 +23,15 @@ export async function reviewResume(k: KitInput, conversationId: string): Promise
     stage: 'ats_review', system: ATS_REVIEW_SYSTEM, schema: AtsReviewSchema, ...ids,
     user: `<job>\n${esc(`${k.job.title}\n${text.jd}`)}\n</job>\n<resume>\n${esc(text.resume)}\n</resume>`,
   });
-  const fromTags: Requirement[] = k.tags.map((term) => ({ term, level: 'must' }));
-  const requirements = groundRequirements(ai?.requirements ?? fromTags, k.jd).slice(0, 20);
+  const requirements = pickRequirements(ai?.requirements ?? null, k.tags, k.jd);
+  const named = [...(ai?.requirements ?? []).map((r) => r.term), ...k.tags];
 
   const seen = new Set<number>();
   const edits = (ai?.edits ?? []).filter((e) => {
     const b = blocks[e.block];
     const after = e.after.trim();
     if (!editable(b) || seen.has(e.block) || !after || after === b.text || after.length > 600) return false;
-    if (newClaims(after, resume, requirements).length) return false;
+    if (editClaims(after, resume, named).length) return false;
     seen.add(e.block);
     return true;
   }).slice(0, 10).map((e) => ({ block: e.block, after: e.after.trim().replace(/\s+/g, ' '), reason: e.reason.trim().slice(0, 160) }));

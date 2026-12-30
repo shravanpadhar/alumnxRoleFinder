@@ -119,7 +119,7 @@ export function KitSheet({ job, resume, conversationId, onClose, onUpload }: Pro
                   )}
                   <ResumeReview review={review} decisions={decisions} onDecide={(i, d) => setDecisions((all) => ({ ...all, [i]: d }))} />
                   <div className="kit-foot">
-                    <p className="small min-w-0 flex-1">{score!.missing.length ? <>Missing from your resume: <strong>{score!.missing.join(', ')}</strong>. Add these only if you know them.</> : 'Your resume names every skill we found in this job.'}</p>
+                    <p className="small min-w-0 flex-1">{!review.requirements.length ? 'This job lists no skills to compare. Paste the full description for a useful score.' : score!.missing.length ? <>Missing from your resume: <strong>{score!.missing.join(', ')}</strong>. Add these only if you know them.</> : 'Your resume names every skill we found in this job.'}</p>
                     <button type="button" className="btn btn-primary" onClick={() => setStep(1)}>Continue</button>
                   </div>
                 </>

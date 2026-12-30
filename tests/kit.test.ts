@@ -2,8 +2,8 @@ import { expect, test } from 'vitest';
 import { buildDocx, fileName } from '@/lib/kit/build-docx';
 import { applyLayout, editable, layoutByRules } from '@/lib/kit/layout';
 import { fitLinkedin, template } from '@/lib/kit/outreach';
-import { atsScore, groundRequirements, type Requirement } from '@/lib/kit/score';
-import { newClaims } from '@/lib/kit/truth';
+import { atsScore, groundRequirements, pickRequirements, type Requirement } from '@/lib/kit/score';
+import { editClaims, newClaims } from '@/lib/kit/truth';
 import { readResume } from '@/lib/resume/read';
 
 const LINES = ['[name]', '[email] | [phone]', '', 'EXPERIENCE', 'AI Intern, Example Labs, 2023 - 2024', '• Built a chatbot in Python', 'for 200 users', '• Made reports', 'EDUCATION', 'B.Tech, 2024', 'SKILLS', 'Python, LLMs'];
@@ -27,6 +27,15 @@ test('the truth check blocks new skills and numbers', () => {
   expect(newClaims('Built a Python chatbot for 200 users', resume, reqs)).toEqual([]);
   expect(newClaims('Deployed with Docker', resume, reqs)).toEqual(['skill:Docker']);
   expect(newClaims('Cut costs by 40%', resume, reqs)).toEqual(['number:40']);
+});
+test('an edit cannot use a requirement the model made up', () => {
+  expect(editClaims('Built distributed processing in Python', resume, ['Distributed Systems'])).toEqual(['word:distributed']);
+  expect(editClaims('Built a chatbot with Docker', resume, [])).toEqual(['skill:Docker']);
+  expect(editClaims('Developed a Python chatbot for 200 users', resume, ['Python'])).toEqual([]);
+});
+test('skills still count when the model is unavailable, and work mode is not a skill', () => {
+  expect(pickRequirements(null, [], jd).map((r) => r.term)).toEqual(expect.arrayContaining(['Python', 'Docker', 'Kubernetes']));
+  expect(pickRequirements([{ term: 'office', level: 'must' }], ['Java'], 'Java. Work mode: office').map((r) => r.term)).toEqual(['Java']);
 });
 test('rules group headings, entries and wrapped bullets', () => {
   const b = layoutByRules(LINES);

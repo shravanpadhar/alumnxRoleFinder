@@ -1,5 +1,6 @@
 // lib/kit/score.ts
 import { hasTerm } from '../jobs/rank';
+import { findSkills } from '../resume/skills';
 
 export interface Requirement { term: string; level: 'must' | 'nice' }
 export interface AtsPart { label: string; weight: number; value: number; detail: string }
@@ -23,6 +24,15 @@ export function groundRequirements(reqs: Requirement[], jd: string): Requirement
     seen.add(k);
     return true;
   });
+}
+
+const NOT_SKILLS = /^(?:in[- ])?(?:office|remote|hybrid|on-?site|fresher|full[- ]?time|part[- ]?time)$/i;
+
+/** Uses the model's list, or the portal tags and known skill names when the model gave nothing usable. */
+export function pickRequirements(ai: Requirement[] | null, tags: string[], jd: string): Requirement[] {
+  const clean = (list: Requirement[]) => groundRequirements(list, jd).filter((r) => !NOT_SKILLS.test(r.term.trim())).slice(0, 20);
+  const fromAi = clean(ai ?? []);
+  return fromAi.length ? fromAi : clean([...tags, ...findSkills(jd)].map((term) => ({ term, level: 'must' })));
 }
 
 export function atsScore(i: AtsInput): AtsScore {
